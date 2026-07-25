@@ -1,12 +1,11 @@
 # XY-003 Result
 
-Status: checkpoint-ready; no new work should be added in this worktree.
+Status: checkpoint committed; no new work should be added in this worktree.
 
 Commit:
 
 - Parent: `a181518`
-- XY-003 checkpoint: `PENDING_CHECKPOINT_COMMIT`
-- Metadata follow-up: `PENDING_METADATA_COMMIT`
+- XY-003 checkpoint: `a249a0d7658c080c03dea5efa6ac95606c48590d`
 
 Delivered:
 
@@ -47,7 +46,8 @@ Generated artifacts:
 Recovery:
 
 1. Preserve this worktree.
-2. Recover the checkpoint and metadata commits recorded above.
+2. Recover `a249a0d7658c080c03dea5efa6ac95606c48590d`; the documentation
+   follow-up commit only records this SHA and does not change product code.
 3. Apply all migrations through `0002_content_risk_detection` to an empty or disposable
    PostgreSQL database.
 4. Set `INTEGRATION_DATABASE_URL`, then run unit, integration, E2E, build, architecture,
