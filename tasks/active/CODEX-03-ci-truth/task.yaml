@@ -21,6 +21,7 @@ scope:
     - infra/scripts/test-suite-gate.mjs
     - tests/integration/**
     - tests/e2e/**
+    - tests/contract/ci-truth.test.ts
   forbidden_paths:
     - packages/db/src/schema/**
     - packages/db/migrations/**

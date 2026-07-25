@@ -9,4 +9,5 @@ Updated: 2026-07-25T16:34:00Z
 - Scope amendment: `apps/api/src/app.ts` is allowed only for the discovered
   degraded-readiness deadlock (`await reply.code(503)`); no business route or
   schema change is authorized.
+- `tests/contract/ci-truth.test.ts` is allowed to prevent CI gate regression.
 - Next: inspect only CI, integration test gates, and Playwright configuration.
