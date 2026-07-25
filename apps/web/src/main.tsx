@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { apiBaseUrl } from "./env";
+import { apiBaseUrl, buildCommit } from "./env";
 import "./styles.css";
 
 type Check = "ok" | "error" | "disabled";
@@ -8,6 +8,7 @@ interface Health {
   status: "ok" | "degraded" | "error";
   service: string;
   timestamp: string;
+  build: { commit: string };
   checks?: Record<string, Check>;
 }
 
@@ -282,6 +283,9 @@ function App() {
             ),
           )}
         </div>
+        <p className="build-identity" id="build-identity">
+          Web {buildCommit} · API {health?.build.commit ?? "unavailable"}
+        </p>
         {error && <p className="error">{error}</p>}
       </section>
 

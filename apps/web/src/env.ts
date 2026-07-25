@@ -1,5 +1,6 @@
 interface ViteEnvironment {
   readonly VITE_API_BASE_URL?: string;
+  readonly VITE_BUILD_COMMIT?: string;
 }
 
 function readEnvironment(): ViteEnvironment {
@@ -7,3 +8,4 @@ function readEnvironment(): ViteEnvironment {
 }
 
 export const apiBaseUrl = readEnvironment().VITE_API_BASE_URL ?? "http://127.0.0.1:3000";
+export const buildCommit = readEnvironment().VITE_BUILD_COMMIT ?? "development";

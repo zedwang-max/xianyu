@@ -10,6 +10,11 @@ import { CATALOG_IMPORT_QUEUE, DEMO_JOB_QUEUE, createRedisConnection } from "@xi
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
 const workerId = `${hostname()}-${process.pid}`;
+const workerMetadata = {
+  pid: process.pid,
+  hostname: hostname(),
+  buildCommit: config.BUILD_COMMIT,
+};
 const leaseMs = 30_000;
 const { db, sql } = createDatabase(config.DATABASE_URL);
 const repository = new JobRunRepository(db);
@@ -125,14 +130,11 @@ const catalogWorker = new Worker<{ jobRunId: string }>(
 
 const heartbeat = setInterval(() => {
   void repository
-    .upsertWorkerHeartbeat(workerId, DEMO_JOB_QUEUE, { pid: process.pid, hostname: hostname() })
+    .upsertWorkerHeartbeat(workerId, DEMO_JOB_QUEUE, workerMetadata)
     .catch((error: unknown) => logger.error({ error }, "Failed to persist worker heartbeat"));
 }, 10_000);
 heartbeat.unref();
-await repository.upsertWorkerHeartbeat(workerId, DEMO_JOB_QUEUE, {
-  pid: process.pid,
-  hostname: hostname(),
-});
+await repository.upsertWorkerHeartbeat(workerId, DEMO_JOB_QUEUE, workerMetadata);
 
 worker.on("completed", (job) => logger.info({ bullJobId: job.id }, "BullMQ job completed"));
 worker.on("failed", (job, error) =>
@@ -154,4 +156,7 @@ const close = async (signal: string) => {
 
 process.on("SIGINT", () => void close("SIGINT"));
 process.on("SIGTERM", () => void close("SIGTERM"));
-logger.info({ workerId, queue: DEMO_JOB_QUEUE }, "Worker started");
+logger.info(
+  { workerId, queue: DEMO_JOB_QUEUE, buildCommit: config.BUILD_COMMIT },
+  "Worker started",
+);

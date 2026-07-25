@@ -13,6 +13,7 @@ const environmentSchema = z.object({
   WEB_ORIGIN: z.url().default("http://127.0.0.1:5173"),
   DATABASE_URL: z.string().min(1).default("postgres://xianyu:xianyu@127.0.0.1:5432/xianyu"),
   REDIS_URL: z.url().default("redis://127.0.0.1:6379"),
+  BUILD_COMMIT: z.string().trim().min(1).max(100).default("development"),
   PLATFORM_WRITES_ENABLED: booleanString,
   AI_PROVIDER: z.enum(["template"]).default("template"),
 });

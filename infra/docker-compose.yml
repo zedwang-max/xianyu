@@ -35,6 +35,8 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     command: ["node", "packages/db/dist/migrate.js"]
     environment:
       DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
@@ -47,12 +49,15 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     environment:
       API_HOST: 0.0.0.0
       API_PORT: 3000
       WEB_ORIGIN: http://localhost:8080
       DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
       REDIS_URL: redis://redis:6379
+      BUILD_COMMIT: ${BUILD_COMMIT:-development}
       PLATFORM_WRITES_ENABLED: "false"
     ports:
       - "3000:3000"
@@ -70,9 +75,12 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/worker.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     environment:
       DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
       REDIS_URL: redis://redis:6379
+      BUILD_COMMIT: ${BUILD_COMMIT:-development}
       PLATFORM_WRITES_ENABLED: "false"
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -83,6 +91,8 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/web.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     ports:
       - "8080:80"
     depends_on:

@@ -23,7 +23,10 @@ RUN pnpm --filter @xianyu/api... build
 
 FROM node:24-alpine
 WORKDIR /app
+ARG BUILD_COMMIT=development
+LABEL org.opencontainers.image.revision=$BUILD_COMMIT
 ENV NODE_ENV=production
+ENV BUILD_COMMIT=$BUILD_COMMIT
 COPY --from=build /app /app
 EXPOSE 3000
 CMD ["node", "apps/api/dist/server.js"]

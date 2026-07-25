@@ -67,6 +67,7 @@ export function buildApp(config: AppConfig) {
     status: "ok",
     service: "api",
     timestamp: new Date().toISOString(),
+    build: { commit: config.BUILD_COMMIT },
   }));
 
   app.get("/health/ready", async (_request, reply) => {
@@ -89,13 +90,23 @@ export function buildApp(config: AppConfig) {
     try {
       const heartbeat = await repository.latestWorkerHeartbeat(DEMO_JOB_QUEUE);
       checks.worker =
-        heartbeat && Date.now() - heartbeat.heartbeatAt.getTime() < 30_000 ? "ok" : "error";
+        heartbeat &&
+        Date.now() - heartbeat.heartbeatAt.getTime() < 30_000 &&
+        heartbeat.metadata.buildCommit === config.BUILD_COMMIT
+          ? "ok"
+          : "error";
     } catch (error) {
       app.log.warn({ error }, "Worker readiness check failed");
     }
     const status = Object.values(checks).every((check) => check === "ok") ? "ok" : "degraded";
     if (status !== "ok") await reply.code(503);
-    return { status, service: "api", timestamp: new Date().toISOString(), checks };
+    return {
+      status,
+      service: "api",
+      timestamp: new Date().toISOString(),
+      build: { commit: config.BUILD_COMMIT },
+      checks,
+    };
   });
 
   app.get("/api/capabilities", async () => {

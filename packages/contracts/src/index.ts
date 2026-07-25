@@ -4,6 +4,7 @@ export const healthResponseSchema = z.object({
   status: z.enum(["ok", "degraded", "error"]),
   service: z.string(),
   timestamp: z.iso.datetime(),
+  build: z.object({ commit: z.string().min(1) }),
   checks: z.record(z.string(), z.enum(["ok", "error", "disabled"])).optional(),
 });
 
