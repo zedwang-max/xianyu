@@ -51,6 +51,7 @@ export const importBatchStatusEnum = pgEnum("import_batch_status", [
   "COMPLETED",
   "FAILED",
 ]);
+export const contentRuleSeverityEnum = pgEnum("content_rule_severity", ["WARN", "BLOCK"]);
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -240,5 +241,43 @@ export const importBatches = pgTable(
   (table) => [
     uniqueIndex("import_batch_workspace_hash_unique").on(table.workspaceId, table.fileHash),
     index("import_batch_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  ],
+);
+
+export const contentRules = pgTable(
+  "content_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id").notNull(),
+    term: text("term").notNull(),
+    normalizedTerm: text("normalized_term").notNull(),
+    severity: contentRuleSeverityEnum("severity").notNull(),
+    category: text("category").notNull(),
+    suggestion: text("suggestion"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("content_rule_workspace_term_unique").on(table.workspaceId, table.normalizedTerm),
+    index("content_rule_workspace_enabled_idx").on(table.workspaceId, table.enabled),
+  ],
+);
+
+export const contentScans = pgTable(
+  "content_scans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id").notNull(),
+    contentHash: text("content_hash").notNull(),
+    characterCount: integer("character_count").notNull(),
+    blockCount: integer("block_count").notNull(),
+    warningCount: integer("warning_count").notNull(),
+    truncated: boolean("truncated").notNull().default(false),
+    createdAt,
+  },
+  (table) => [
+    index("content_scan_workspace_created_idx").on(table.workspaceId, table.createdAt),
+    index("content_scan_workspace_hash_idx").on(table.workspaceId, table.contentHash),
   ],
 );

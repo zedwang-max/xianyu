@@ -1,17 +1,29 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 import {
   catalogImportFilenameSchema,
   catalogImportWorkspaceSchema,
+  contentRiskScanSchema,
+  contentRiskWorkspaceSchema,
+  contentRuleIdSchema,
+  createContentRuleSchema,
   createDemoJobSchema,
 } from "@xianyu/contracts";
-import { CatalogRepository, JobRunRepository, createDatabase } from "@xianyu/db";
+import {
+  CatalogRepository,
+  ContentRiskRepository,
+  JobRunRepository,
+  createDatabase,
+} from "@xianyu/db";
 import {
   CatalogCsvValidationError,
+  ContentRiskValidationError,
   MAX_CATALOG_CSV_BYTES,
   createJobRun,
+  normalizeContentRiskTerm,
   parseCatalogCsv,
+  scanContentRisk,
 } from "@xianyu/domain";
 import { createLogger } from "@xianyu/observability";
 import { PlatformAdapterRegistry } from "@xianyu/platform";
@@ -32,6 +44,7 @@ export function buildApp(config: AppConfig) {
   const { db, sql } = createDatabase(config.DATABASE_URL);
   const repository = new JobRunRepository(db);
   const catalogRepository = new CatalogRepository(db);
+  const contentRiskRepository = new ContentRiskRepository(db);
   const { connection, queue } = createDemoJobQueue(config.REDIS_URL);
   const { connection: catalogConnection, queue: catalogQueue } = createCatalogImportQueue(
     config.REDIS_URL,
@@ -284,6 +297,113 @@ export function buildApp(config: AppConfig) {
         .send(found.batch.errorReportCsv);
     },
   );
+
+  app.get("/api/content-rules", async (request, reply) => {
+    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    if (!workspace.success) {
+      return reply.code(400).send({
+        code: "INVALID_WORKSPACE",
+        message: "缺少有效的 workspace",
+        correlationId: request.id,
+      });
+    }
+    return { rules: await contentRiskRepository.listRules(workspace.data) };
+  });
+
+  app.post<{ Body: unknown }>("/api/content-rules", async (request, reply) => {
+    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const input = createContentRuleSchema.safeParse(request.body);
+    if (!workspace.success || !input.success) {
+      return reply.code(400).send({
+        code: "INVALID_CONTENT_RULE",
+        message: "规则词、级别、分类或建议不合法",
+        correlationId: request.id,
+      });
+    }
+    const normalizedTerm = normalizeContentRiskTerm(input.data.term);
+    if (normalizedTerm.length < 2) {
+      return reply.code(400).send({
+        code: "INVALID_CONTENT_RULE",
+        message: "规则词归一化后至少需要 2 个字符",
+        correlationId: request.id,
+      });
+    }
+    const created = await contentRiskRepository.createRule({
+      workspaceId: workspace.data,
+      term: input.data.term,
+      normalizedTerm,
+      severity: input.data.severity,
+      category: input.data.category,
+      ...(input.data.suggestion ? { suggestion: input.data.suggestion } : {}),
+    });
+    if (created.duplicate) {
+      return reply.code(409).send({
+        code: "DUPLICATE_CONTENT_RULE",
+        message: "当前 workspace 已存在归一化后的相同规则",
+        correlationId: request.id,
+      });
+    }
+    return reply.code(201).send(created.rule);
+  });
+
+  app.post<{ Params: { id: string } }>("/api/content-rules/:id/disable", async (request, reply) => {
+    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const ruleId = contentRuleIdSchema.safeParse(request.params.id);
+    if (!workspace.success || !ruleId.success) {
+      return reply.code(400).send({
+        code: "INVALID_CONTENT_RULE",
+        message: "workspace 或规则 ID 不合法",
+        correlationId: request.id,
+      });
+    }
+    const rule = await contentRiskRepository.disableRule(ruleId.data, workspace.data);
+    if (!rule) {
+      return reply.code(404).send({
+        code: "CONTENT_RULE_NOT_FOUND",
+        message: "未找到规则",
+        correlationId: request.id,
+      });
+    }
+    return rule;
+  });
+
+  app.post<{ Body: unknown }>("/api/content-risk/scan", async (request, reply) => {
+    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const input = contentRiskScanSchema.safeParse(request.body);
+    if (!workspace.success || !input.success) {
+      return reply.code(400).send({
+        code: "INVALID_CONTENT_SCAN",
+        message: "workspace 或扫描文本不合法",
+        correlationId: request.id,
+      });
+    }
+
+    try {
+      const result = scanContentRisk(
+        input.data.text,
+        await contentRiskRepository.listActiveRules(workspace.data),
+      );
+      const contentHash = createHash("sha256").update(input.data.text, "utf8").digest("hex");
+      const scan = await contentRiskRepository.recordScan({
+        workspaceId: workspace.data,
+        contentHash,
+        characterCount: input.data.text.length,
+        blockCount: result.blockCount,
+        warningCount: result.warningCount,
+        truncated: result.truncated,
+      });
+      return { id: scan.id, contentHash, ...result };
+    } catch (error) {
+      if (error instanceof ContentRiskValidationError) {
+        return reply.code(400).send({
+          code: error.code,
+          message: error.message,
+          correlationId: request.id,
+        });
+      }
+      throw error;
+    }
+  });
 
   app.get<{ Params: { id: string } }>("/api/jobs/:id", async (request, reply) => {
     const job = await repository.find(request.params.id);
