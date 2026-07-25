@@ -1,0 +1,13 @@
+{
+  "taskId": "CODEX-02",
+  "status": "in_progress",
+  "phase": "contract_defined",
+  "updatedAt": "2026-07-25T16:22:00.000Z",
+  "completed": [
+    "Created a dedicated worktree and branch from clean main 3783a39c443378ed2f5fa2169040593144f8adee",
+    "Recorded protected checkpoint sources and integration order",
+    "Defined allowed and forbidden paths"
+  ],
+  "next": "Commit the integration task contract, then cherry-pick XY-001 and run its validation gate.",
+  "blockers": ["Docker Desktop is installed but WSL 2 and the Docker daemon are not enabled"]
+}
