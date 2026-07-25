@@ -1,6 +1,6 @@
 # CODEX-02 Checkpoint
 
-Updated: 2026-07-25T16:31:00Z
+Updated: 2026-07-25T16:32:00Z
 
 - Branch: `agent/CODEX-02-integration-baseline`
 - Base: `3783a39c443378ed2f5fa2169040593144f8adee`
@@ -39,4 +39,39 @@ Updated: 2026-07-25T16:31:00Z
   - `corepack pnpm typecheck`: exit 0.
   - `corepack pnpm test:e2e`: exit 0, 3 Playwright tests; API and Web were
     started from this integration worktree.
-- Next: expose one build identity across API, Web, Worker, and container builds.
+- Runtime checkpoint: `42cbe6c6dba7a87a22ee864c78ac24b47c724047`.
+- Build identity:
+  - API live and ready responses expose the runtime checkpoint.
+  - Worker heartbeat metadata exposes the same checkpoint and API readiness
+    rejects a heartbeat from a different build.
+  - The Web production bundle exposes the same checkpoint.
+  - Docker build args and OCI revision labels use `BUILD_COMMIT`.
+- Empty-database validation:
+  - Database: `xianyu_codex02_e1fa898`.
+  - Before migration: 0 public tables.
+  - `corepack pnpm db:migrate`: exit 0.
+  - After migration: 3 Drizzle migration records and 12 public tables.
+- Native runtime validation from `42cbe6c`:
+  - API `/health/live`: checkpoint matched.
+  - API `/health/ready`: exit 0; PostgreSQL, Memurai, and Worker all `ok`.
+  - Web production bundle: checkpoint matched.
+  - CSV: `COMPLETED`, 2 rows, 1 success, 1 line error; duplicate upload
+    returned the same batch and the error report contained `INVALID_NUMBER`.
+  - Risk scan: BLOCK matched once; disabling the rule made the same content
+    clear.
+  - Cancellation: `CANCELLED` at 100 of 20,000 rows.
+  - Recovery: old Worker stopped at checkpoint 250; a new Worker from the same
+    build reached `COMPLETED` at 10,000 of 10,000, sequence 200.
+- Final verification:
+  - `corepack pnpm format:check`: exit 0.
+  - `corepack pnpm lint`: exit 0.
+  - `corepack pnpm typecheck`: exit 0.
+  - `corepack pnpm test`: exit 0, 35 tests in 10 files.
+  - `corepack pnpm build`: exit 0.
+  - `corepack pnpm test:e2e`: exit 0, 3 tests.
+  - architecture, compliance, secrets, database, Compose config, and
+    `git diff --check`: exit 0.
+- Docker CLI and Compose config are usable, but WSL 2 and the daemon are not
+  enabled. `docker compose build` was not run and Compose runtime is not
+  claimed.
+- Next: create the dependent CODEX-03 worktree from this checkpoint.
