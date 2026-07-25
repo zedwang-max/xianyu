@@ -1,0 +1,12 @@
+{
+  "taskId": "CODEX-03",
+  "status": "in_progress",
+  "phase": "contract_defined",
+  "updatedAt": "2026-07-25T16:34:00.000Z",
+  "completed": [
+    "Created a dedicated worktree and branch from CODEX-02 evidence commit 7a34d97",
+    "Defined allowed and forbidden paths without business schema changes"
+  ],
+  "next": "Audit the existing CI, integration skip behavior, and Playwright startup contract.",
+  "blockers": []
+}
