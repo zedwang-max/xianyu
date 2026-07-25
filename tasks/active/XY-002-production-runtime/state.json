@@ -1,0 +1,25 @@
+{
+  "taskId": "XY-002",
+  "status": "in_progress",
+  "phase": "implementation_complete_docker_daemon_validation_blocked",
+  "updatedAt": "2026-07-25T15:00:00.000Z",
+  "completed": [
+    "Created a dedicated branch and worktree from XY-001 commit e477bc9",
+    "Reproduced that built API and Worker cannot resolve workspace package source exports under plain Node",
+    "Confirmed Compose lacks an empty-database migration gate",
+    "Defined allowed and forbidden paths",
+    "Found missing direct @xianyu/domain dependency declarations in the Worker and DB packages",
+    "Added conditional source and built-JavaScript package exports",
+    "Added direct Worker and DB domain dependencies with a six-line generated lockfile change",
+    "Verified API and Worker startup in both development and plain-Node production modes",
+    "Verified production API live and ready checks against PostgreSQL, Redis, and Worker heartbeats",
+    "Added a one-shot Compose migration gate before API and Worker startup",
+    "Installed signed Docker Desktop CLI 29.6.2 and Compose 5.3.1 under D:\\DevTools",
+    "Validated the Compose configuration",
+    "Passed format, lint, typecheck, 25 tests, build, 2 Playwright tests, architecture, compliance, and secrets checks"
+  ],
+  "next": "After an administrator enables WSL 2 and the machine restarts, start Docker Desktop and run docker compose build and empty-volume startup acceptance.",
+  "blockers": [
+    "Docker Desktop is installed but WSL 2 is not enabled; enabling it is a one-time administrator operation that may require a reboot"
+  ]
+}

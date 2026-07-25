@@ -30,7 +30,20 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    image: xianyu-workbench-api:local
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["node", "packages/db/dist/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
   api:
+    image: xianyu-workbench-api:local
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
@@ -44,10 +57,16 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   worker:
+    image: xianyu-workbench-worker:local
     build:
       context: ..
       dockerfile: infra/docker/worker.Dockerfile
@@ -56,17 +75,18 @@ services:
       REDIS_URL: redis://redis:6379
       PLATFORM_WRITES_ENABLED: "false"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   web:
+    image: xianyu-workbench-web:local
     build:
       context: ..
       dockerfile: infra/docker/web.Dockerfile
     ports:
       - "8080:80"
     depends_on:
-      - api
+      api: { condition: service_healthy }
 
 volumes:
   postgres-data:
