@@ -46,3 +46,21 @@ export const catalogImportStatusSchema = z.object({
 });
 
 export type CatalogImportStatus = z.infer<typeof catalogImportStatusSchema>;
+
+export const contentRiskWorkspaceSchema = z.string().trim().min(1).max(100);
+export const contentRuleIdSchema = z.string().uuid();
+
+export const createContentRuleSchema = z.object({
+  term: z.string().trim().min(2).max(64),
+  severity: z.enum(["WARN", "BLOCK"]),
+  category: z.string().trim().min(1).max(64),
+  suggestion: z.string().trim().max(200).optional(),
+});
+
+export type CreateContentRuleInput = z.infer<typeof createContentRuleSchema>;
+
+export const contentRiskScanSchema = z.object({
+  text: z.string().min(1).max(10_000),
+});
+
+export type ContentRiskScanInput = z.infer<typeof contentRiskScanSchema>;

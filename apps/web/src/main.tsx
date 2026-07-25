@@ -25,6 +25,34 @@ interface CatalogImport {
   duplicate?: boolean;
 }
 
+interface ContentRule {
+  id: string;
+  term: string;
+  severity: "WARN" | "BLOCK";
+  category: string;
+  suggestion: string | null;
+  enabled: boolean;
+}
+
+interface ContentRiskScan {
+  id: string;
+  contentHash: string;
+  blocked: boolean;
+  blockCount: number;
+  warningCount: number;
+  truncated: boolean;
+  matches: Array<{
+    ruleId: string;
+    term: string;
+    severity: "WARN" | "BLOCK";
+    category: string;
+    suggestion: string | null;
+    start: number;
+    end: number;
+    matchedText: string;
+  }>;
+}
+
 const workspaceId = "local-workspace";
 
 function App() {
@@ -34,6 +62,15 @@ function App() {
   const [catalogImport, setCatalogImport] = useState<CatalogImport | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [contentRules, setContentRules] = useState<ContentRule[]>([]);
+  const [ruleTerm, setRuleTerm] = useState("");
+  const [ruleSeverity, setRuleSeverity] = useState<"WARN" | "BLOCK">("BLOCK");
+  const [ruleCategory, setRuleCategory] = useState("自定义");
+  const [ruleSuggestion, setRuleSuggestion] = useState("");
+  const [scanText, setScanText] = useState("");
+  const [scanResult, setScanResult] = useState<ContentRiskScan | null>(null);
+  const [riskError, setRiskError] = useState<string | null>(null);
+  const [riskBusy, setRiskBusy] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -49,6 +86,22 @@ function App() {
     void load();
     const timer = window.setInterval(() => void load(), 10_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const loadRules = async () => {
+      try {
+        const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
+          headers: { "x-workspace-id": workspaceId },
+        });
+        const body = (await response.json()) as { rules?: ContentRule[]; message?: string };
+        if (!response.ok) throw new Error(body.message ?? "无法读取内容规则");
+        setContentRules(body.rules ?? []);
+      } catch (cause) {
+        setRiskError(cause instanceof Error ? cause.message : "无法读取内容规则");
+      }
+    };
+    void loadRules();
   }, []);
 
   useEffect(() => {
@@ -124,6 +177,71 @@ function App() {
     anchor.download = `catalog-import-${catalogImport.id}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
+  };
+
+  const createContentRule = async () => {
+    setRiskBusy(true);
+    setRiskError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-workspace-id": workspaceId,
+        },
+        body: JSON.stringify({
+          term: ruleTerm,
+          severity: ruleSeverity,
+          category: ruleCategory,
+          ...(ruleSuggestion.trim() ? { suggestion: ruleSuggestion } : {}),
+        }),
+      });
+      const body = (await response.json()) as ContentRule | { message?: string };
+      if (!response.ok) throw new Error("message" in body ? body.message : "规则创建失败");
+      setContentRules((current) => [body as ContentRule, ...current]);
+      setRuleTerm("");
+      setRuleSuggestion("");
+    } catch (cause) {
+      setRiskError(cause instanceof Error ? cause.message : "规则创建失败");
+    } finally {
+      setRiskBusy(false);
+    }
+  };
+
+  const disableContentRule = async (ruleId: string) => {
+    const response = await fetch(`${apiBaseUrl}/api/content-rules/${ruleId}/disable`, {
+      method: "POST",
+      headers: { "x-workspace-id": workspaceId },
+    });
+    if (!response.ok) {
+      setRiskError("停用规则失败");
+      return;
+    }
+    setContentRules((current) =>
+      current.map((rule) => (rule.id === ruleId ? { ...rule, enabled: false } : rule)),
+    );
+  };
+
+  const scanContent = async () => {
+    setRiskBusy(true);
+    setRiskError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/content-risk/scan`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-workspace-id": workspaceId,
+        },
+        body: JSON.stringify({ text: scanText }),
+      });
+      const body = (await response.json()) as ContentRiskScan | { message?: string };
+      if (!response.ok) throw new Error("message" in body ? body.message : "内容检测失败");
+      setScanResult(body as ContentRiskScan);
+    } catch (cause) {
+      setRiskError(cause instanceof Error ? cause.message : "内容检测失败");
+    } finally {
+      setRiskBusy(false);
+    }
   };
 
   const progress = catalogImport
@@ -223,6 +341,127 @@ function App() {
           </div>
         )}
         {importError && <p className="error">{importError}</p>}
+      </section>
+
+      <section className="risk-panel" aria-labelledby="risk-heading">
+        <div className="risk-heading">
+          <div>
+            <p className="section-label">CONTENT / SAFETY GATE</p>
+            <h2 id="risk-heading">违禁词与敏感词检测</h2>
+          </div>
+          <p>
+            这里只执行当前 workspace
+            明确配置的规则，不代表完整或实时的闲鱼官方规则。检测结果是发布和回复草稿的安全提示。
+          </p>
+        </div>
+
+        <div className="rule-form">
+          <label>
+            规则词
+            <input
+              value={ruleTerm}
+              maxLength={64}
+              onChange={(event) => setRuleTerm(event.target.value)}
+            />
+          </label>
+          <label>
+            级别
+            <select
+              value={ruleSeverity}
+              onChange={(event) => setRuleSeverity(event.target.value as "WARN" | "BLOCK")}
+            >
+              <option value="BLOCK">阻断</option>
+              <option value="WARN">警告</option>
+            </select>
+          </label>
+          <label>
+            分类
+            <input
+              value={ruleCategory}
+              maxLength={64}
+              onChange={(event) => setRuleCategory(event.target.value)}
+            />
+          </label>
+          <label>
+            修改建议
+            <input
+              value={ruleSuggestion}
+              maxLength={200}
+              onChange={(event) => setRuleSuggestion(event.target.value)}
+            />
+          </label>
+          <button
+            className="primary"
+            disabled={riskBusy || ruleTerm.trim().length < 2 || !ruleCategory.trim()}
+            onClick={() => void createContentRule()}
+          >
+            添加规则
+          </button>
+        </div>
+
+        <div className="rule-list" aria-label="内容规则">
+          {contentRules.length === 0 && <p>尚未配置规则。</p>}
+          {contentRules.map((rule) => (
+            <article className={rule.enabled ? "" : "disabled"} key={rule.id}>
+              <span className={`severity ${rule.severity.toLowerCase()}`}>{rule.severity}</span>
+              <strong>{rule.term}</strong>
+              <small>{rule.category}</small>
+              <span>{rule.suggestion || "未填写修改建议"}</span>
+              {rule.enabled ? (
+                <button className="secondary" onClick={() => void disableContentRule(rule.id)}>
+                  停用
+                </button>
+              ) : (
+                <em>已停用</em>
+              )}
+            </article>
+          ))}
+        </div>
+
+        <label className="scan-input">
+          待检测文本
+          <textarea
+            value={scanText}
+            maxLength={10_000}
+            rows={6}
+            onChange={(event) => setScanText(event.target.value)}
+          />
+        </label>
+        <div className="scan-actions">
+          <small>{scanText.length} / 10000</small>
+          <button
+            className="primary"
+            disabled={riskBusy || scanText.length === 0}
+            onClick={() => void scanContent()}
+          >
+            检测内容风险
+          </button>
+        </div>
+
+        {scanResult && (
+          <div
+            className={`scan-result ${scanResult.blocked ? "blocked" : "clear"}`}
+            aria-live="polite"
+          >
+            <strong>
+              {scanResult.blocked
+                ? `存在 ${scanResult.blockCount} 个阻断项`
+                : scanResult.warningCount > 0
+                  ? `存在 ${scanResult.warningCount} 个警告`
+                  : "未命中已配置规则"}
+            </strong>
+            {scanResult.matches.map((match, index) => (
+              <article key={`${match.ruleId}-${match.start}-${index}`}>
+                <span className={`severity ${match.severity.toLowerCase()}`}>{match.severity}</span>
+                <b>{match.matchedText}</b>
+                <span>{match.category}</span>
+                <small>{match.suggestion || "请人工复核上下文"}</small>
+              </article>
+            ))}
+            {scanResult.truncated && <p>命中过多，仅显示前 200 项。</p>}
+          </div>
+        )}
+        {riskError && <p className="error">{riskError}</p>}
       </section>
 
       <section className="principles">
