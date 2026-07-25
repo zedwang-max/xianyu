@@ -5,8 +5,9 @@
   "updatedAt": "2026-07-25T16:34:00.000Z",
   "completed": [
     "Created a dedicated worktree and branch from CODEX-02 evidence commit 7a34d97",
-    "Defined allowed and forbidden paths without business schema changes"
+    "Defined allowed and forbidden paths without business schema changes",
+    "Added a narrow API readiness exception after Playwright exposed a Fastify Reply deadlock"
   ],
-  "next": "Audit the existing CI, integration skip behavior, and Playwright startup contract.",
+  "next": "Fix degraded readiness without changing business routes, then rerun Playwright startup.",
   "blockers": []
 }

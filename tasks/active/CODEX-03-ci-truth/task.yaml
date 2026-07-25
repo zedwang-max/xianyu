@@ -17,6 +17,7 @@ scope:
     - .github/workflows/ci.yml
     - package.json
     - playwright.config.ts
+    - apps/api/src/app.ts
     - infra/scripts/test-suite-gate.mjs
     - tests/integration/**
     - tests/e2e/**
@@ -26,7 +27,6 @@ scope:
     - packages/domain/**
     - packages/platform/**
     - packages/ai/**
-    - apps/api/src/**
     - apps/worker/src/**
     - apps/web/src/**
     - pnpm-lock.yaml
