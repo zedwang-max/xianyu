@@ -15,3 +15,34 @@ export const createDemoJobSchema = z.object({
 });
 
 export type CreateDemoJobInput = z.infer<typeof createDemoJobSchema>;
+
+export const catalogImportWorkspaceSchema = z.string().trim().min(1).max(100);
+export const catalogImportFilenameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/\.csv$/i, "只支持 CSV 文件");
+
+export const catalogImportStatusSchema = z.object({
+  id: z.string().uuid(),
+  jobRunId: z.string().uuid(),
+  workspaceId: catalogImportWorkspaceSchema,
+  filename: catalogImportFilenameSchema,
+  fileHash: z.string().regex(/^[a-f0-9]{64}$/),
+  status: z.enum([
+    "PENDING",
+    "RUNNING",
+    "CANCELLATION_REQUESTED",
+    "CANCELLED",
+    "COMPLETED",
+    "FAILED",
+  ]),
+  totalRows: z.number().int().nonnegative(),
+  processedRows: z.number().int().nonnegative(),
+  successCount: z.number().int().nonnegative(),
+  failureCount: z.number().int().nonnegative(),
+  duplicate: z.boolean().optional(),
+});
+
+export type CatalogImportStatus = z.infer<typeof catalogImportStatusSchema>;

@@ -43,6 +43,14 @@ export const approvalStatusEnum = pgEnum("approval_status", [
   "EXPIRED",
 ]);
 export const auditResultEnum = pgEnum("audit_result", ["SUCCESS", "DENIED", "FAILED", "PENDING"]);
+export const importBatchStatusEnum = pgEnum("import_batch_status", [
+  "PENDING",
+  "RUNNING",
+  "CANCELLATION_REQUESTED",
+  "CANCELLED",
+  "COMPLETED",
+  "FAILED",
+]);
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -167,3 +175,70 @@ export const workerHeartbeats = pgTable("worker_heartbeats", {
   heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
   metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
 });
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id").notNull(),
+    sourceSku: text("source_sku").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("product_workspace_sku_unique").on(table.workspaceId, table.sourceSku),
+    index("product_workspace_idx").on(table.workspaceId),
+  ],
+);
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id").notNull(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    sourceSku: text("source_sku").notNull(),
+    name: text("name").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    costCents: integer("cost_cents"),
+    stock: integer("stock").notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("variant_workspace_sku_unique").on(table.workspaceId, table.sourceSku),
+    index("variant_workspace_product_idx").on(table.workspaceId, table.productId),
+  ],
+);
+
+export const importBatches = pgTable(
+  "import_batches",
+  {
+    id: uuid("id").primaryKey(),
+    jobRunId: uuid("job_run_id")
+      .notNull()
+      .unique()
+      .references(() => jobRuns.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id").notNull(),
+    filename: text("filename").notNull(),
+    fileHash: text("file_hash").notNull(),
+    sourceContent: text("source_content").notNull(),
+    status: importBatchStatusEnum("status").notNull().default("PENDING"),
+    totalRows: integer("total_rows").notNull(),
+    successCount: integer("success_count").notNull().default(0),
+    failureCount: integer("failure_count").notNull().default(0),
+    errorReportCsv: text("error_report_csv")
+      .notNull()
+      .default('"row","field","code","message","value"\r\n'),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("import_batch_workspace_hash_unique").on(table.workspaceId, table.fileHash),
+    index("import_batch_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  ],
+);
