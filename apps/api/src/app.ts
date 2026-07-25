@@ -1,12 +1,21 @@
 import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
-import { createDemoJobSchema } from "@xianyu/contracts";
-import { JobRunRepository, createDatabase } from "@xianyu/db";
-import { createJobRun } from "@xianyu/domain";
+import {
+  catalogImportFilenameSchema,
+  catalogImportWorkspaceSchema,
+  createDemoJobSchema,
+} from "@xianyu/contracts";
+import { CatalogRepository, JobRunRepository, createDatabase } from "@xianyu/db";
+import {
+  CatalogCsvValidationError,
+  MAX_CATALOG_CSV_BYTES,
+  createJobRun,
+  parseCatalogCsv,
+} from "@xianyu/domain";
 import { createLogger } from "@xianyu/observability";
 import { PlatformAdapterRegistry } from "@xianyu/platform";
-import { DEMO_JOB_QUEUE, createDemoJobQueue } from "@xianyu/queue";
+import { DEMO_JOB_QUEUE, createCatalogImportQueue, createDemoJobQueue } from "@xianyu/queue";
 import type { AppConfig } from "@xianyu/config";
 
 export function buildApp(config: AppConfig) {
@@ -22,13 +31,23 @@ export function buildApp(config: AppConfig) {
   });
   const { db, sql } = createDatabase(config.DATABASE_URL);
   const repository = new JobRunRepository(db);
+  const catalogRepository = new CatalogRepository(db);
   const { connection, queue } = createDemoJobQueue(config.REDIS_URL);
+  const { connection: catalogConnection, queue: catalogQueue } = createCatalogImportQueue(
+    config.REDIS_URL,
+  );
   const adapterRegistry = new PlatformAdapterRegistry();
 
   app.register(cors, { origin: config.WEB_ORIGIN });
+  app.addContentTypeParser(
+    ["text/csv", "application/csv"],
+    { parseAs: "buffer", bodyLimit: MAX_CATALOG_CSV_BYTES },
+    (_request, body, done) => done(null, body),
+  );
 
-  app.addHook("onSend", async (request, reply) => {
-    await reply.header("x-correlation-id", request.id);
+  app.addHook("onSend", (request, reply, _payload, done) => {
+    reply.header("x-correlation-id", request.id);
+    done();
   });
 
   app.get("/health/live", () => ({
@@ -111,6 +130,161 @@ export function buildApp(config: AppConfig) {
     return reply.code(202).send({ jobRunId: run.id, status: run.status });
   });
 
+  app.post("/api/imports/catalog", async (request, reply) => {
+    const workspaceResult = catalogImportWorkspaceSchema.safeParse(
+      request.headers["x-workspace-id"],
+    );
+    let decodedFilename = "catalog.csv";
+    try {
+      decodedFilename = decodeURIComponent(
+        typeof request.headers["x-file-name"] === "string"
+          ? request.headers["x-file-name"]
+          : decodedFilename,
+      );
+    } catch {
+      return reply.code(400).send({
+        code: "INVALID_FILENAME",
+        message: "CSV 文件名编码不合法",
+        correlationId: request.id,
+      });
+    }
+    const filenameResult = catalogImportFilenameSchema.safeParse(decodedFilename);
+    if (!workspaceResult.success || !filenameResult.success || !Buffer.isBuffer(request.body)) {
+      return reply.code(400).send({
+        code: "INVALID_IMPORT_REQUEST",
+        message: "需要 workspace、CSV 文件名和 text/csv 文件内容",
+        correlationId: request.id,
+      });
+    }
+
+    let parsed;
+    try {
+      parsed = parseCatalogCsv(request.body);
+    } catch (error) {
+      if (error instanceof CatalogCsvValidationError) {
+        return reply.code(error.code === "FILE_TOO_LARGE" ? 413 : 400).send({
+          code: error.code,
+          message: error.message,
+          correlationId: request.id,
+        });
+      }
+      throw error;
+    }
+
+    const created = await catalogRepository.createImport({
+      id: randomUUID(),
+      jobRunId: randomUUID(),
+      workspaceId: workspaceResult.data,
+      filename: filenameResult.data,
+      fileHash: parsed.fileHash,
+      sourceContent: parsed.text,
+      totalRows: parsed.entries.length,
+    });
+    await catalogQueue.add(
+      "process-catalog-csv",
+      { jobRunId: created.batch.jobRunId },
+      {
+        jobId: created.batch.jobRunId,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 1000 },
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      },
+    );
+    return reply.code(created.duplicate ? 200 : 202).send({
+      id: created.batch.id,
+      jobRunId: created.batch.jobRunId,
+      workspaceId: created.batch.workspaceId,
+      filename: created.batch.filename,
+      fileHash: created.batch.fileHash,
+      status: created.batch.status,
+      totalRows: created.batch.totalRows,
+      processedRows: created.batch.successCount + created.batch.failureCount,
+      successCount: created.batch.successCount,
+      failureCount: created.batch.failureCount,
+      duplicate: created.duplicate,
+    });
+  });
+
+  app.get<{ Params: { id: string } }>("/api/imports/catalog/:id", async (request, reply) => {
+    const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    if (!workspace.success) {
+      return reply.code(400).send({
+        code: "INVALID_WORKSPACE",
+        message: "缺少有效的 workspace",
+        correlationId: request.id,
+      });
+    }
+    const found = await catalogRepository.findImport(request.params.id, workspace.data);
+    if (!found) {
+      return reply.code(404).send({
+        code: "IMPORT_NOT_FOUND",
+        message: "未找到导入任务",
+        correlationId: request.id,
+      });
+    }
+    return {
+      id: found.batch.id,
+      jobRunId: found.batch.jobRunId,
+      workspaceId: found.batch.workspaceId,
+      filename: found.batch.filename,
+      fileHash: found.batch.fileHash,
+      status: found.job.status,
+      totalRows: found.batch.totalRows,
+      processedRows: found.job.processedItems,
+      successCount: found.batch.successCount,
+      failureCount: found.batch.failureCount,
+    };
+  });
+
+  app.post<{ Params: { id: string } }>(
+    "/api/imports/catalog/:id/cancel",
+    async (request, reply) => {
+      const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+      if (!workspace.success) {
+        return reply.code(400).send({
+          code: "INVALID_WORKSPACE",
+          message: "缺少有效的 workspace",
+          correlationId: request.id,
+        });
+      }
+      const found = await catalogRepository.findImport(request.params.id, workspace.data);
+      if (!found) {
+        return reply.code(404).send({
+          code: "IMPORT_NOT_FOUND",
+          message: "未找到导入任务",
+          correlationId: request.id,
+        });
+      }
+      if (["COMPLETED", "FAILED", "CANCELLED"].includes(found.job.status)) {
+        return reply.code(200).send({ id: found.batch.id, status: found.job.status });
+      }
+      const job = await repository.requestCancellation(found.batch.jobRunId);
+      return reply.code(202).send({ id: found.batch.id, status: job?.status });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/api/imports/catalog/:id/errors.csv",
+    async (request, reply) => {
+      const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+      if (!workspace.success) {
+        return reply.code(400).send({ code: "INVALID_WORKSPACE", message: "缺少有效的 workspace" });
+      }
+      const found = await catalogRepository.findImport(request.params.id, workspace.data);
+      if (!found) {
+        return reply.code(404).send({ code: "IMPORT_NOT_FOUND", message: "未找到导入任务" });
+      }
+      return reply
+        .type("text/csv; charset=utf-8")
+        .header(
+          "content-disposition",
+          `attachment; filename="catalog-import-${found.batch.id}.csv"`,
+        )
+        .send(found.batch.errorReportCsv);
+    },
+  );
+
   app.get<{ Params: { id: string } }>("/api/jobs/:id", async (request, reply) => {
     const job = await repository.find(request.params.id);
     if (!job) {
@@ -136,6 +310,33 @@ export function buildApp(config: AppConfig) {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    const statusCode =
+      typeof error === "object" && error !== null && "statusCode" in error
+        ? (error as { statusCode?: unknown }).statusCode
+        : undefined;
+    if (statusCode === 413) {
+      void reply.code(413).send({
+        code: "FILE_TOO_LARGE",
+        message: `CSV 文件不得超过 ${MAX_CATALOG_CSV_BYTES} 字节`,
+        correlationId: request.id,
+      });
+      return;
+    }
+    if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500) {
+      const code =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        typeof (error as { code?: unknown }).code === "string"
+          ? (error as { code: string }).code
+          : "INVALID_REQUEST";
+      void reply.code(statusCode).send({
+        code,
+        message: "请求格式不受支持",
+        correlationId: request.id,
+      });
+      return;
+    }
     request.log.error({ error }, "Unhandled API error");
     void reply.code(500).send({
       code: "INTERNAL_ERROR",
@@ -146,7 +347,9 @@ export function buildApp(config: AppConfig) {
 
   app.addHook("onClose", async () => {
     await queue.close();
+    await catalogQueue.close();
     await connection.quit();
+    await catalogConnection.quit();
     await sql.end();
   });
 
