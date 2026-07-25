@@ -1,0 +1,45 @@
+{
+  "name": "xianyu-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "合规优先的闲鱼卖家商品经营工作台",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "dev": "corepack pnpm --parallel --filter @xianyu/web --filter @xianyu/api --filter @xianyu/worker dev",
+    "build": "corepack pnpm -r build",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:unit": "vitest run packages",
+    "test:contract": "vitest run tests/contract",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "db:generate": "corepack pnpm --filter @xianyu/db db:generate",
+    "db:migrate": "corepack pnpm --filter @xianyu/db db:migrate",
+    "db:check": "corepack pnpm --filter @xianyu/db db:check",
+    "architecture:check": "node infra/scripts/architecture-check.mjs",
+    "compliance:check": "node infra/scripts/compliance-check.mjs",
+    "secrets:scan": "node infra/scripts/secrets-scan.mjs",
+    "check": "corepack pnpm format:check && corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.62.0",
+    "@xianyu/domain": "workspace:*",
+    "@xianyu/platform": "workspace:*",
+    "@types/node": "24.13.3",
+    "eslint": "10.8.0",
+    "prettier": "3.9.6",
+    "tsx": "4.23.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.65.0",
+    "vitest": "4.1.10"
+  }
+}

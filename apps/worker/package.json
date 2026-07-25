@@ -1,0 +1,22 @@
+{
+  "name": "@xianyu/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@xianyu/config": "workspace:*",
+    "@xianyu/db": "workspace:*",
+    "@xianyu/observability": "workspace:*",
+    "@xianyu/queue": "workspace:*",
+    "bullmq": "5.81.2"
+  },
+  "devDependencies": {
+    "tsx": "4.23.1"
+  }
+}
