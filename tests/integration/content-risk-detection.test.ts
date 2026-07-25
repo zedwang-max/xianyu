@@ -3,26 +3,24 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ContentRiskRepository, createDatabase } from "../../packages/db/src/index.js";
 import { normalizeContentRiskTerm, scanContentRisk } from "../../packages/domain/src/index.js";
 
-const databaseUrl = process.env.INTEGRATION_DATABASE_URL;
-const suite = databaseUrl ? describe : describe.skip;
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required for content-risk integration tests");
 const workspaceA = `test-risk-a-${randomUUID()}`;
 const workspaceB = `test-risk-b-${randomUUID()}`;
-const database = databaseUrl ? createDatabase(databaseUrl, 1) : undefined;
+const database = createDatabase(databaseUrl, 1);
 
-suite("content risk database integration", () => {
+describe("content risk database integration", () => {
   let repository: ContentRiskRepository;
 
   beforeAll(async () => {
-    await database!.sql`select 1`;
-    repository = new ContentRiskRepository(database!.db);
+    await database.sql`select 1`;
+    repository = new ContentRiskRepository(database.db);
   });
 
   afterAll(async () => {
-    await database!
-      .sql`delete from content_scans where workspace_id in (${workspaceA}, ${workspaceB})`;
-    await database!
-      .sql`delete from content_rules where workspace_id in (${workspaceA}, ${workspaceB})`;
-    await database!.sql.end();
+    await database.sql`delete from content_scans where workspace_id in (${workspaceA}, ${workspaceB})`;
+    await database.sql`delete from content_rules where workspace_id in (${workspaceA}, ${workspaceB})`;
+    await database.sql.end();
   });
 
   it("isolates normalized rules by workspace and prevents duplicates", async () => {
@@ -72,7 +70,7 @@ suite("content risk database integration", () => {
       blockCount: 1,
       warningCount: 0,
     });
-    const columns = await database!.sql`
+    const columns = await database.sql`
       select column_name
       from information_schema.columns
       where table_schema = 'public' and table_name = 'content_scans'
