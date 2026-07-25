@@ -1,13 +1,21 @@
 {
   "taskId": "CODEX-03",
   "status": "in_progress",
-  "phase": "contract_defined",
-  "updatedAt": "2026-07-25T16:34:00.000Z",
+  "phase": "awaiting_remote_ci",
+  "updatedAt": "2026-07-25T16:53:00.000Z",
   "completed": [
     "Created a dedicated worktree and branch from CODEX-02 evidence commit 7a34d97",
     "Defined allowed and forbidden paths without business schema changes",
-    "Added a narrow API readiness exception after Playwright exposed a Fastify Reply deadlock"
+    "Added a narrow API readiness exception after Playwright exposed a Fastify Reply deadlock",
+    "Committed CI truth implementation as a3790e61211486866d24a5005aacc864a8dfc6d1",
+    "Unified integration tests on DATABASE_URL and REDIS_URL with no silent skip path",
+    "Verified the required integration gate reports executed=8 and skipped=0",
+    "Added independent migration, integration, and Playwright CI jobs",
+    "Preserved 3 mock browser tests and added 1 real API-to-database-to-queue-to-Worker-to-database-to-UI flow",
+    "Passed 41 Vitest tests, build, typecheck, lint, format, architecture, compliance, secrets, and 4 Playwright tests"
   ],
-  "next": "Fix degraded readiness without changing business routes, then rerun Playwright startup.",
-  "blockers": []
+  "next": "Configure a Git remote and obtain push authorization, run GitHub Actions, then record the remote job logs.",
+  "blockers": [
+    "The repository has no Git remote and push was not authorized, so required GitHub Actions log evidence cannot yet exist"
+  ]
 }
