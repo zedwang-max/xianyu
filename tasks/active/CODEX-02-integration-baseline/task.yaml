@@ -10,7 +10,7 @@ business_context: >-
   services from different worktrees. A single source commit must build API, Web, and
   Worker before later correctness and security work begins.
 dependencies:
-  - XY-001 checkpoint e477bc98d77460534479c1a467945b8f26047f9c
+  - XY-001 checkpoint e477bc914c575f3698a1a183b7ad5c7f9c51a854
   - XY-002 checkpoint a181518
   - XY-003 checkpoint a249a0d7658c080c03dea5efa6ac95606c48590d
   - XY-003 evidence commit 2a31fb3ddee0ebb38e5bd90db769a0d2be56d3d8
