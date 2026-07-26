@@ -17,20 +17,20 @@ Status: local implementation complete; remote CI and merge pending.
 
 ## Local validation
 
-| Gate                                         | Exit | Result                                  |
-| -------------------------------------------- | ---: | --------------------------------------- |
-| `corepack pnpm format:check`                 |    0 | passed                                  |
-| `corepack pnpm lint`                         |    0 | passed                                  |
-| `corepack pnpm build`                        |    0 | API, Web, Worker and packages built     |
-| `corepack pnpm typecheck`                    |    0 | passed                                  |
-| `corepack pnpm db:migrate`                   |    0 | four migrations present                 |
-| `corepack pnpm test:integration:required`    |    0 | executed 13, skipped 0, passed 13       |
-| `corepack pnpm test`                         |    0 | 49 tests, 15 files                      |
-| `corepack pnpm test:e2e`                     |    0 | 4 tests including the real catalog flow |
-| `corepack pnpm test:contract`                |    0 | 24 tests                                |
-| architecture, compliance, secrets            |    0 | passed                                  |
-| `corepack pnpm governance:check`             |    0 | 12 hashes, 7 contracts, zero invalid    |
-| `git diff --check`                           |    0 | passed                                  |
+| Gate                                      | Exit | Result                                  |
+| ----------------------------------------- | ---: | --------------------------------------- |
+| `corepack pnpm format:check`              |    0 | passed                                  |
+| `corepack pnpm lint`                      |    0 | passed                                  |
+| `corepack pnpm build`                     |    0 | API, Web, Worker and packages built     |
+| `corepack pnpm typecheck`                 |    0 | passed                                  |
+| `corepack pnpm db:migrate`                |    0 | four migrations present                 |
+| `corepack pnpm test:integration:required` |    0 | executed 13, skipped 0, passed 13       |
+| `corepack pnpm test`                      |    0 | 49 tests, 15 files                      |
+| `corepack pnpm test:e2e`                  |    0 | 4 tests including the real catalog flow |
+| `corepack pnpm test:contract`             |    0 | 24 tests                                |
+| architecture, compliance, secrets         |    0 | passed                                  |
+| `corepack pnpm governance:check`          |    0 | 12 hashes, 7 contracts, zero invalid    |
+| `git diff --check`                        |    0 | passed                                  |
 
 The first unconfigured `pnpm test` attempt failed as designed because
 `DATABASE_URL` and `REDIS_URL` were absent; five integration suites executed
