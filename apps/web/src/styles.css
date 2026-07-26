@@ -599,6 +599,10 @@ progress {
   .shell {
     width: calc(100% - 20px);
     padding-top: 24px;
+    overflow-wrap: anywhere;
+  }
+  .shell * {
+    min-width: 0;
   }
   h1 {
     font-size: clamp(36px, 12vw, 52px);
@@ -619,6 +623,9 @@ progress {
   }
   .share-confirmation fieldset {
     flex-direction: column;
+  }
+  .inbox-list article > div {
+    flex-wrap: wrap;
   }
   .rule-list article,
   .scan-result article {
