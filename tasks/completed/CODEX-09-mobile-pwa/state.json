@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-09",
-  "status": "in_progress",
-  "phase": "ci_fix_verified",
-  "updatedAt": "2026-07-26T16:39:48.7309269Z",
+  "status": "completed",
+  "phase": "merged_and_archived",
+  "updatedAt": "2026-07-26T16:47:53.6627656Z",
   "completed": [
     "Created the independent task contract commit e73c0e7d7ca946a4680e1f5dffe556c6cbc9a038",
     "Created the recoverable implementation commit 8e52ee58f20e391853eff7b2cc2733b95112ff51",
@@ -17,10 +17,11 @@
     "Opened draft PR 10 and recorded Actions run 30210607182",
     "Diagnosed the first CI Playwright failure as Linux Chromium narrow-viewport min-content overflow",
     "Created the focused mobile layout fix commit 082fec4d105fa0b4ff5284f11996e16cf29d7201",
-    "Passed the focused mobile PWA Playwright suite with 3 tests after the fix and restored main readiness"
+    "Passed the focused mobile PWA Playwright suite with 3 tests after the fix and restored main readiness",
+    "Passed all five pull request jobs in Actions run 30210975544, including Docker Compose build and 8 Playwright tests",
+    "Merged pull request 10 to main as 656d7cb5b00b903256bb6f884235d5e2105b0ad8",
+    "Archived the task contract under tasks/completed/CODEX-09-mobile-pwa"
   ],
-  "next": "Push the CI fix, verify every replacement CI job, mark PR 10 ready, merge to main, then record Android manual acceptance as pending and archive the task.",
-  "blockers": [
-    "Android installation, Android share-sheet registration, and real Web Push delivery require operator testing on the enrolled phone."
-  ]
+  "next": "The operator should complete the documented Android installation, share-sheet, and real push checklist before treating physical-device acceptance as passed.",
+  "blockers": []
 }

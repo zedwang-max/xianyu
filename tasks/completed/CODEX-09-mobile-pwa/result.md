@@ -1,6 +1,6 @@
 # CODEX-09 Result
 
-Status: locally verified with one focused CI fix; replacement CI, merge, archive, and Android operator acceptance are pending.
+Status: completed, merged, and archived. Android operator acceptance remains explicitly pending.
 
 Implementation commit:
 `8e52ee58f20e391853eff7b2cc2733b95112ff51`.
@@ -27,7 +27,9 @@ Local validation passed:
 The first shared-Redis test run failed cleanup because the existing main Worker held a test job. Isolated Redis runs passed. The first browser attempt was blocked by a stale build heartbeat, and two later runs exposed that Service Worker-owned fetches bypassed existing Playwright routes. Protected requests now bypass the Service Worker entirely, and the final full browser run passed. Two empty-database helper commands also failed before valid verification because of PowerShell quoting; the final migration and cleanup passed.
 
 Draft PR [#10](https://github.com/zedwang-max/xianyu/pull/10) started Actions run
-`30210607182`. Migration, both static matrix jobs, and the required integration job passed. The Playwright job ran all 8 tests and failed one 360px assertion because Linux Chromium reported a 373px document width. The failure was limited to mobile min-content sizing, not share persistence or HTML escaping. Commit `082fec4d105fa0b4ff5284f11996e16cf29d7201` makes small-screen descendants shrinkable, permits safe text wrapping, and wraps inbox metadata. The focused mobile PWA suite then passed 3/3 locally. Replacement CI remains pending.
+`30210607182`. Migration, both static matrix jobs, and the required integration job passed. The Playwright job ran all 8 tests and failed one 360px assertion because Linux Chromium reported a 373px document width. The failure was limited to mobile min-content sizing, not share persistence or HTML escaping. Commit `082fec4d105fa0b4ff5284f11996e16cf29d7201` makes small-screen descendants shrinkable, permits safe text wrapping, and wraps inbox metadata. The focused mobile PWA suite then passed 3/3 locally.
+
+Pull request 10 head `f574b354a2e228b7a1a88078203ecf376c9f6fd2` passed all five jobs in Actions run `30210975544`: migration, Ubuntu static, Windows static, integration including Docker Compose build, and Playwright with 8/8 tests. The pull request was marked ready and merged to main as `656d7cb5b00b903256bb6f884235d5e2105b0ad8`.
 
 ## Android operator acceptance still required
 
@@ -52,7 +54,10 @@ The complete reproduction and phone checklist is in `docs/runbooks/mobile-access
 - CI fix: `082fec4d105fa0b4ff5284f11996e16cf29d7201`
 - Pull request: [#10](https://github.com/zedwang-max/xianyu/pull/10)
 - First Actions run: `30210607182` (Playwright failed 1/8; all prerequisite jobs passed)
+- Pull request head: `f574b354a2e228b7a1a88078203ecf376c9f6fd2`
+- Successful Actions run: `30210975544`
+- Merge commit: `656d7cb5b00b903256bb6f884235d5e2105b0ad8`
 - Branch: `agent/CODEX-09-mobile-pwa`
 - Worktree: `D:\productivity\xianyu-worktrees\CODEX-09-mobile-pwa`
 
-Set `DATABASE_URL` and an isolated `REDIS_URL`, run `corepack pnpm db:migrate`, and repeat the commands from `task.yaml`. Inspect every replacement CI job before merging.
+Set `DATABASE_URL` and an isolated `REDIS_URL`, run `corepack pnpm db:migrate`, and repeat the commands from `task.yaml`. The complete deliverable is recoverable from the merge commit above; physical-device claims still require the Android checklist.
