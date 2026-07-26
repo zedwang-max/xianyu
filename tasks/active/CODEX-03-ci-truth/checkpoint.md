@@ -1,6 +1,6 @@
 # CODEX-03 Checkpoint
 
-Updated: 2026-07-25T16:53:00Z
+Updated: 2026-07-26T05:05:16Z
 
 - Branch: `agent/CODEX-03-ci-truth`
 - Base: `7a34d97a33501b4882e578e5df8127170a2b758a`
@@ -27,5 +27,18 @@ Updated: 2026-07-25T16:53:00Z
 - CI defines static Windows/Linux, empty migration, required integration, and
   Playwright jobs. Playwright uses corepack pnpm, readiness, retries, trace,
   screenshots, timeout, and artifact upload.
-- Blocker: no Git remote is configured and push is not authorized. Remote CI
-  logs have not been produced; CODEX-03 remains awaiting remote CI evidence.
+- Remote CI evidence:
+  - PR: `https://github.com/zedwang-max/xianyu/pull/1`
+  - Run: `https://github.com/zedwang-max/xianyu/actions/runs/30188189544`
+  - Commit: `cbc0a3759dc34329b6a526c59ac3f2611a97d13a`
+  - static (Ubuntu), static (Windows), empty-database migration, integration,
+    and Playwright jobs all succeeded.
+  - Integration job
+    `https://github.com/zedwang-max/xianyu/actions/runs/30188189544/job/89756552114`
+    reported `executed=8 skipped=0 passed=8 failed=0 failed_suites=0`.
+  - Playwright job
+    `https://github.com/zedwang-max/xianyu/actions/runs/30188189544/job/89756674945`
+    ran 4 tests with one worker and reported `4 passed (10.9s)`.
+  - The integration job also completed `docker compose config` and
+    `docker compose build` successfully.
+- CODEX-03 acceptance is complete. PR #1 remains open and unmerged.

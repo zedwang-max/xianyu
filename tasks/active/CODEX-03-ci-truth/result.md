@@ -1,6 +1,6 @@
 # CODEX-03 Result
 
-Status: local implementation and validation complete; remote CI evidence pending.
+Status: complete. Local and remote CI validation passed.
 
 ## Checkpoint and scope
 
@@ -67,21 +67,21 @@ The disposable database `xianyu_codex03_ci` was empty before applying the same
   4 tests.
 - Intermediate lint findings in new tests were fixed; final lint is clean.
 
-## External blocker and recovery
+## Remote CI evidence
 
-`git remote -v` returns no configured remote. No branch was pushed and no PR was
-created. Therefore GitHub Actions has not run, and this result does not claim
-remote PostgreSQL/Redis or Playwright log evidence.
+- PR: `https://github.com/zedwang-max/xianyu/pull/1`
+- Head commit: `cbc0a3759dc34329b6a526c59ac3f2611a97d13a`
+- Workflow run:
+  `https://github.com/zedwang-max/xianyu/actions/runs/30188189544`
+- static (Ubuntu): success.
+- static (Windows): success.
+- empty-database migration: success.
+- integration: success; the log reported
+  `executed=8 skipped=0 passed=8 failed=0 failed_suites=0`.
+- Playwright: success; 4 tests ran with one worker and the log reported
+  `4 passed (10.9s)`.
+- Docker Compose configuration and build: success inside the integration job.
+- Playwright evidence artifact: uploaded by the always-run artifact step.
 
-To finish CODEX-03:
-
-1. Configure the intended Git remote.
-2. Obtain explicit push authorization.
-3. Push `agent/CODEX-03-ci-truth` and observe static, migration, integration,
-   and Playwright jobs.
-4. Confirm the integration log contains `executed=8 skipped=0` and Playwright
-   reports 4 passed tests.
-5. Record run URLs, exit states, and any artifacts in this result, then mark the
-   task complete.
-
-CODEX-04 must not start until that dependency evidence is recorded.
+The PR is open and ready to merge but remains unmerged as requested. CODEX-04
+may now start from the validated CODEX-03 checkpoint.
