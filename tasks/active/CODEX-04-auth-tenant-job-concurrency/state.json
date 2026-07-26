@@ -1,0 +1,12 @@
+{
+  "taskId": "CODEX-04",
+  "status": "in_progress",
+  "phase": "contract_defined",
+  "updatedAt": "2026-07-26T05:05:16.210Z",
+  "completed": [
+    "Created a dedicated worktree and branch from CODEX-03 remote evidence commit 1eccde0",
+    "Defined exclusive schema ownership, allowed paths, forbidden paths, and acceptance gates"
+  ],
+  "next": "Design the data-preserving authentication, membership, tenant constraint, and JobRun fencing migration, then add failing PostgreSQL tests.",
+  "blockers": []
+}
