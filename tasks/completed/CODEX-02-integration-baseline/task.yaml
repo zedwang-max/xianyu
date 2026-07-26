@@ -1,0 +1,81 @@
+id: CODEX-02
+title: Reproducible integration baseline
+approved-by: user-directive-2026-07-25
+goal: >-
+  Integrate XY-001, XY-002, and XY-003 in dependency order onto clean main, produce
+  one reproducible service baseline, expose a shared build commit, and verify empty
+  database migration plus native PostgreSQL and Memurai flows.
+business_context: >-
+  The individual checkpoints are protected, but the running machine currently mixes
+  services from different worktrees. A single source commit must build API, Web, and
+  Worker before later correctness and security work begins.
+dependencies:
+  - XY-001 checkpoint e477bc914c575f3698a1a183b7ad5c7f9c51a854
+  - XY-002 checkpoint a181518
+  - XY-003 checkpoint a249a0d7658c080c03dea5efa6ac95606c48590d
+  - XY-003 evidence commit 2a31fb3ddee0ebb38e5bd90db769a0d2be56d3d8
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-02-integration-baseline/**
+    - .gitattributes
+    - packages/config/src/index.ts
+    - packages/contracts/src/index.ts
+    - apps/api/src/app.ts
+    - apps/worker/src/main.ts
+    - apps/web/src/env.ts
+    - apps/web/src/main.tsx
+    - infra/docker-compose.yml
+    - infra/docker/api.Dockerfile
+    - infra/docker/worker.Dockerfile
+    - infra/docker/web.Dockerfile
+    - .github/workflows/ci.yml
+    - tests/contract/build-identity.test.ts
+  imported_checkpoint_paths:
+    - all paths changed by the four dependency commits above
+  forbidden_paths:
+    - packages/domain/src/actions/**
+    - packages/platform/src/**
+    - packages/ai/**
+    - packages/db/src/schema/index.ts
+    - packages/db/migrations/**
+    - pnpm-lock.yaml
+non_goals:
+  - New business features
+  - New schema or migration changes
+  - Authentication, lease/fencing, outbox, or platform fulfillment
+  - Claiming Docker Compose runtime success without a running daemon
+constraints:
+  - Cherry-pick checkpoints in XY-001 to XY-002 to XY-003 order
+  - Test after each checkpoint and record command exit codes
+  - API, Web, and Worker build from the same integration commit
+  - Empty-database migration failure must prevent API and Worker startup
+  - Platform capabilities remain DENIED
+acceptance_criteria:
+  - One integration tip contains all three feature checkpoints
+  - Build commit is queryable from API, Worker heartbeat metadata, and Web
+  - API, Web, and Worker run from the same commit
+  - Empty PostgreSQL migration applies 0000 through 0002
+  - CSV import and content risk detection pass against native PostgreSQL and Memurai
+  - Compose migration gate and production package exports remain present
+  - Docker daemon status is recorded accurately
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration
+  - corepack pnpm test:e2e
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - docker compose config
+  - docker compose build
+security_considerations:
+  - Build metadata contains only a Git commit identifier
+  - Do not copy credentials or synthetic browser artifacts into the repository
+compliance_considerations:
+  - No platform action or capability changes
+rollback_plan: >-
+  Preserve the source checkpoint branches and delete only this integration branch after
+  explicit approval; no source checkpoint or worktree is rewritten.

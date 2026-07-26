@@ -1,0 +1,29 @@
+{
+  "taskId": "CODEX-02",
+  "status": "completed",
+  "phase": "remote_ci_passed_and_merged",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
+  "completed": [
+    "Created a dedicated worktree and branch from clean main 3783a39c443378ed2f5fa2169040593144f8adee",
+    "Recorded protected checkpoint sources and integration order",
+    "Defined allowed and forbidden paths",
+    "Cherry-picked XY-001 source e477bc9 as c93adff without conflicts",
+    "Passed XY-001 gate: 8 unit tests, 3 real integration tests, build, and typecheck",
+    "Cherry-picked XY-002 source a181518 as fdbdf0d without conflicts",
+    "Passed XY-002 gate: 14 contract tests, build, typecheck, and Docker Compose config validation",
+    "Started the production API package with plain Node and verified PostgreSQL, Redis, and Worker readiness",
+    "Started the production Worker package with plain Node and verified its PostgreSQL heartbeat as zedwang-8204",
+    "Stopped the mixed XY-003 API/Web plus XY-001 Worker development environment",
+    "Cherry-picked XY-003 value a249a0d as 298caf4 and evidence 2a31fb3 as e289276 without conflicts",
+    "Passed XY-003 gate: 12 unit tests, 5 real integration tests, build, typecheck, and 3 Playwright tests",
+    "Created runtime checkpoint 42cbe6c6dba7a87a22ee864c78ac24b47c724047 with one queryable build identity",
+    "Applied all 3 migrations to empty database xianyu_codex02_e1fa898 and observed 12 public tables",
+    "Built and started API, Web, and Worker from runtime checkpoint 42cbe6c",
+    "Verified live and ready build identity, PostgreSQL, Memurai, Worker, and the Web bundle",
+    "Verified CSV row errors and duplicate idempotency, risk blocking, cancellation, and Worker checkpoint recovery",
+    "Passed the final 35-test Vitest run plus architecture, compliance, secrets, and database checks",
+    "Passed all three pull request CI jobs and merged pull request 2 to main"
+  ],
+  "next": "Archived after CODEX-03 and CODEX-04 merged successfully.",
+  "blockers": []
+}

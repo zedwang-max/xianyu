@@ -1,0 +1,23 @@
+{
+  "taskId": "CODEX-03",
+  "status": "completed",
+  "phase": "remote_ci_passed_and_merged",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
+  "completed": [
+    "Created a dedicated worktree and branch from CODEX-02 evidence commit 7a34d97",
+    "Defined allowed and forbidden paths without business schema changes",
+    "Added a narrow API readiness exception after Playwright exposed a Fastify Reply deadlock",
+    "Committed CI truth implementation as a3790e61211486866d24a5005aacc864a8dfc6d1",
+    "Unified integration tests on DATABASE_URL and REDIS_URL with no silent skip path",
+    "Verified the required integration gate reports executed=8 and skipped=0",
+    "Added independent migration, integration, and Playwright CI jobs",
+    "Preserved 3 mock browser tests and added 1 real API-to-database-to-queue-to-Worker-to-database-to-UI flow",
+    "Passed 41 Vitest tests, build, typecheck, lint, format, architecture, compliance, secrets, and 4 Playwright tests",
+    "Created PR #1 from agent/CODEX-03-ci-truth into main without merging",
+    "Verified GitHub Actions run 30188189544: five required jobs succeeded",
+    "Verified remote integration executed=8 skipped=0 passed=8 and Playwright 4 passed",
+    "Revalidated all five CI jobs on the merged CODEX-02 base and merged pull request 1"
+  ],
+  "next": "Archived after CODEX-04 merged successfully.",
+  "blockers": []
+}

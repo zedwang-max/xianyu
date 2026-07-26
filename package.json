@@ -30,6 +30,9 @@
     "architecture:check": "node infra/scripts/architecture-check.mjs",
     "compliance:check": "node infra/scripts/compliance-check.mjs",
     "secrets:scan": "node infra/scripts/secrets-scan.mjs",
+    "governance:hashes": "node infra/scripts/check-doc-git-hashes.mjs",
+    "governance:tasks": "node infra/scripts/check-task-contract-commits.mjs",
+    "governance:check": "corepack pnpm governance:hashes && corepack pnpm governance:tasks",
     "check": "corepack pnpm format:check && corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test"
   },
   "devDependencies": {

@@ -1,0 +1,88 @@
+id: CODEX-05
+title: Converge merged history and archive completed task worktrees
+approved-by: user-directive-CODEX-05-roadmap
+goal: >-
+  Close the CODEX-02 through CODEX-04 integration sequence into one reproducible
+  main baseline, add enforceable completed-task and documentation-hash governance,
+  archive completed task records, and remove obsolete XY worktrees without losing
+  any valuable committed result.
+business_context: >-
+  Later reliability, authentication, risk, and CSV iterations must start from the
+  same merged CODEX-04 baseline. Stale active task records, unverifiable commit
+  references, and obsolete worktrees make recovery and audit evidence ambiguous.
+dependencies:
+  - CODEX-02 merged by pull request 2
+  - CODEX-03 merged by pull request 1
+  - CODEX-04 merged by pull request 3
+  - CODEX-04 main merge commit e429a2821e8f0c40d0420d38bf668ee6d81a2c98
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-05-merge-convergence/**
+    - tasks/active/CODEX-02-integration-baseline/**
+    - tasks/active/CODEX-03-ci-truth/**
+    - tasks/active/CODEX-04-auth-tenant-job-concurrency/**
+    - tasks/active/XY-001-catalog-csv-import/**
+    - tasks/active/XY-002-production-runtime/**
+    - tasks/active/XY-003-content-risk-detection/**
+    - tasks/completed/**
+    - docs/agents/task-contract.md
+    - docs/agents/worktree-policy.md
+    - docs/agents/completed-task-archive.md
+    - infra/scripts/check-doc-git-hashes.mjs
+    - infra/scripts/check-task-contract-commits.mjs
+    - tests/contract/task-governance.test.ts
+    - .github/workflows/ci.yml
+    - .gitignore
+    - package.json
+  forbidden_paths:
+    - packages/**
+    - apps/**
+    - packages/db/src/schema/index.ts
+    - packages/db/migrations/**
+    - infra/docker-compose.yml
+    - pnpm-lock.yaml
+non_goals:
+  - Job liveness behavior from CODEX-06
+  - Authentication endpoints or UI from CODEX-07
+  - Risk dictionary functionality from CODEX-08
+  - CSV encoding behavior from CODEX-09
+  - Platform automation, private APIs, cookies, RPA, or new business features
+constraints:
+  - Every task.yaml change is an independent commit and contains approved-by
+  - Only merged, evidence-complete tasks move from tasks/active to tasks/completed
+  - Documentation commit references of at least 12 hex characters must resolve
+  - Generated Playwright state is never committed
+  - XY worktrees are removed only after proving their commits are represented in main
+  - Existing unrelated files in the main worktree remain untouched
+acceptance_criteria:
+  - CODEX-02, CODEX-03, and CODEX-04 are merged to main in dependency order
+  - One main commit builds and gates all API, Web, Worker, migration, integration, and E2E checks
+  - Completed-task archival and recovery rules are documented and enforced
+  - Completed XY and CODEX task records live under tasks/completed
+  - Invalid documentation hashes fail CI through git cat-file validation
+  - task.yaml edits without approved-by or mixed with other files fail CI
+  - Obsolete XY worktrees are removed without deleting recoverable committed work
+  - git diff --check and all existing safety gates pass
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:contract
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - corepack pnpm governance:check
+  - git diff --check
+security_considerations:
+  - Never print or persist GitHub credentials
+  - Do not archive generated browser state, logs, screenshots, or user data
+  - Preserve all committed recovery points before worktree removal
+compliance_considerations:
+  - Platform capabilities remain DENIED
+  - No platform endpoint, scope, protocol, credential, or automated interaction is added
+rollback_plan: >-
+  Revert CODEX-05 governance and archive commits. Removed worktrees can be recreated
+  from their retained local branches or merged main commits; no branch is force
+  updated or deleted as part of rollback.

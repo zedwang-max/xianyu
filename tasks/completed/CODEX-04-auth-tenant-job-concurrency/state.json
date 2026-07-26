@@ -1,0 +1,17 @@
+{
+  "taskId": "CODEX-04",
+  "status": "completed",
+  "phase": "remote_ci_passed_and_merged",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
+  "completed": [
+    "Created a dedicated worktree and branch from CODEX-03 remote evidence commit 1eccde0",
+    "Defined exclusive schema ownership, allowed paths, forbidden paths, and acceptance gates",
+    "Committed authenticated tenant context and JobRun fencing implementation as da2a9b5",
+    "Passed 46 Vitest tests, 13 required integration tests with zero skips, 21 contract tests, and 4 Playwright tests",
+    "Verified four migrations from an empty PostgreSQL database and removed the disposable database",
+    "Passed all five pull request CI jobs on the merged CODEX-03 base",
+    "Merged pull request 3 to main as e429a2821e8f0c40d0420d38bf668ee6d81a2c98"
+  ],
+  "next": "Use the merged CODEX-04 main commit as the base for CODEX-05 and later tasks.",
+  "blockers": []
+}

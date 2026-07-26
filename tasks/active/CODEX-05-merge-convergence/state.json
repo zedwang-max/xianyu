@@ -1,0 +1,25 @@
+{
+  "taskId": "CODEX-05",
+  "status": "completed",
+  "phase": "remote_ci_passed_ready_to_merge",
+  "updatedAt": "2026-07-26T08:18:00.000Z",
+  "completed": [
+    "Merged CODEX-02 pull request 2 after three CI gates passed",
+    "Merged CODEX-03 pull request 1 after five CI gates passed",
+    "Merged CODEX-04 pull request 3 after five CI gates passed",
+    "Created the CODEX-05 worktree from CODEX-04 main merge e429a2821e8f0c40d0420d38bf668ee6d81a2c98",
+    "Committed the approved task contract independently as 3c34595",
+    "Repaired the fake XY-001 checkpoint hash in an isolated task.yaml commit",
+    "Added approved-by markers to all historical task contracts in an isolated contract commit",
+    "Added completed-task archive policy and enforceable hash and contract-history CI gates",
+    "Closed and archived XY-001 through XY-003 and CODEX-02 through CODEX-04",
+    "Removed the three obsolete XY worktrees while retaining their recovery branches",
+    "Passed local migration, 13 required integration tests with zero skips, 49 Vitest tests, 24 contract tests, and 4 Playwright tests",
+    "Passed format, lint, build, typecheck, architecture, compliance, secrets, governance, and git diff checks",
+    "Observed the first remote governance run reject four XY commit hashes that existed only on local branches",
+    "Published the three retained XY recovery branches so every documented long hash resolves remotely",
+    "Reran GitHub Actions run 30194116104 and passed migration, integration, Playwright, Ubuntu static, and Windows static"
+  ],
+  "next": "Merge pull request 4 after the final evidence-only head passes the same CI gates.",
+  "blockers": []
+}
