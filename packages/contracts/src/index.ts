@@ -4,6 +4,7 @@ export const healthResponseSchema = z.object({
   status: z.enum(["ok", "degraded", "error"]),
   service: z.string(),
   timestamp: z.iso.datetime(),
+  build: z.object({ commit: z.string().min(1) }),
   checks: z.record(z.string(), z.enum(["ok", "error", "disabled"])).optional(),
 });
 
@@ -15,3 +16,52 @@ export const createDemoJobSchema = z.object({
 });
 
 export type CreateDemoJobInput = z.infer<typeof createDemoJobSchema>;
+
+export const catalogImportWorkspaceSchema = z.string().trim().min(1).max(100);
+export const catalogImportFilenameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/\.csv$/i, "只支持 CSV 文件");
+
+export const catalogImportStatusSchema = z.object({
+  id: z.string().uuid(),
+  jobRunId: z.string().uuid(),
+  workspaceId: catalogImportWorkspaceSchema,
+  filename: catalogImportFilenameSchema,
+  fileHash: z.string().regex(/^[a-f0-9]{64}$/),
+  status: z.enum([
+    "PENDING",
+    "RUNNING",
+    "CANCELLATION_REQUESTED",
+    "CANCELLED",
+    "COMPLETED",
+    "FAILED",
+  ]),
+  totalRows: z.number().int().nonnegative(),
+  processedRows: z.number().int().nonnegative(),
+  successCount: z.number().int().nonnegative(),
+  failureCount: z.number().int().nonnegative(),
+  duplicate: z.boolean().optional(),
+});
+
+export type CatalogImportStatus = z.infer<typeof catalogImportStatusSchema>;
+
+export const contentRiskWorkspaceSchema = z.string().trim().min(1).max(100);
+export const contentRuleIdSchema = z.string().uuid();
+
+export const createContentRuleSchema = z.object({
+  term: z.string().trim().min(2).max(64),
+  severity: z.enum(["WARN", "BLOCK"]),
+  category: z.string().trim().min(1).max(64),
+  suggestion: z.string().trim().max(200).optional(),
+});
+
+export type CreateContentRuleInput = z.infer<typeof createContentRuleSchema>;
+
+export const contentRiskScanSchema = z.object({
+  text: z.string().min(1).max(10_000),
+});
+
+export type ContentRiskScanInput = z.infer<typeof contentRiskScanSchema>;

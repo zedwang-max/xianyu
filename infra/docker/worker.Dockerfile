@@ -19,6 +19,9 @@ RUN pnpm --filter @xianyu/worker... build
 
 FROM node:24-alpine
 WORKDIR /app
+ARG BUILD_COMMIT=development
+LABEL org.opencontainers.image.revision=$BUILD_COMMIT
 ENV NODE_ENV=production
+ENV BUILD_COMMIT=$BUILD_COMMIT
 COPY --from=build /app /app
 CMD ["node", "apps/worker/dist/main.js"]

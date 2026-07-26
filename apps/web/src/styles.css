@@ -14,8 +14,17 @@ body {
   min-height: 100vh;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .shell {
@@ -115,6 +124,216 @@ h2 {
   margin: 0;
   color: #a24422;
 }
+.import-panel {
+  margin-top: 34px;
+  padding: 28px;
+  border: 1px solid #aeb9af;
+  background: #18211b;
+  color: #f4f7f1;
+}
+.import-heading {
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 0.7fr);
+  align-items: end;
+  gap: 24px;
+}
+.import-heading p:last-child {
+  margin: 0;
+  color: #b7c2ba;
+  line-height: 1.6;
+}
+.upload-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin-top: 28px;
+}
+.file-picker {
+  min-height: 52px;
+  padding: 14px 16px;
+  border: 1px dashed #718077;
+  background: #253028;
+}
+.file-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.primary,
+.secondary {
+  border: 1px solid #a9c8b1;
+  padding: 12px 18px;
+  font-weight: 700;
+}
+.primary {
+  background: #d6f0dc;
+  color: #173a25;
+}
+.secondary {
+  background: transparent;
+  color: inherit;
+}
+.import-progress {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid #405048;
+}
+.progress-summary,
+.import-counts,
+.import-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.progress-summary div {
+  display: grid;
+  gap: 5px;
+}
+.progress-summary small {
+  color: #aeb9af;
+}
+.progress-summary b {
+  font: 700 24px/1 monospace;
+}
+progress {
+  width: 100%;
+  height: 12px;
+  margin: 18px 0 12px;
+  accent-color: #6dcc8d;
+}
+.import-counts {
+  justify-content: flex-start;
+  color: #b7c2ba;
+  font-size: 14px;
+}
+.import-counts .success {
+  color: #83dda1;
+}
+.import-counts .failure {
+  color: #f2a178;
+}
+.import-actions {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.risk-panel {
+  margin-top: 34px;
+  padding: 28px;
+  border: 1px solid #aeb9af;
+  background: #f8faf6;
+}
+.risk-heading {
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 0.8fr);
+  align-items: end;
+  gap: 24px;
+}
+.risk-heading p:last-child {
+  margin: 0;
+  color: #5b685f;
+  line-height: 1.6;
+}
+.rule-form {
+  display: grid;
+  grid-template-columns: 1.2fr 0.6fr 0.8fr 1.4fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 26px;
+}
+.rule-form label,
+.scan-input {
+  display: grid;
+  gap: 7px;
+  color: #536058;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rule-form input,
+.rule-form select,
+.scan-input textarea {
+  width: 100%;
+  border: 1px solid #aeb9af;
+  border-radius: 0;
+  padding: 11px 12px;
+  background: #fff;
+  color: #18211b;
+}
+.rule-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.rule-list > p {
+  color: #718077;
+}
+.rule-list article {
+  display: grid;
+  grid-template-columns: auto minmax(100px, 0.7fr) 0.7fr 1.4fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #d4dbd4;
+  background: #fff;
+}
+.rule-list article.disabled {
+  opacity: 0.52;
+}
+.rule-list em {
+  color: #718077;
+  font-size: 13px;
+}
+.severity {
+  width: fit-content;
+  padding: 4px 7px;
+  font: 700 11px/1 monospace;
+}
+.severity.block {
+  color: #8b2f19;
+  background: #f8d4c9;
+}
+.severity.warn {
+  color: #75520c;
+  background: #f7e5b2;
+}
+.scan-input {
+  margin-top: 26px;
+}
+.scan-input textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+.scan-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+.scan-actions small {
+  color: #718077;
+}
+.scan-result {
+  display: grid;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 18px;
+  border-left: 5px solid #2b8a57;
+  background: #edf7f0;
+}
+.scan-result.blocked {
+  border-color: #b75e33;
+  background: #fff0ea;
+}
+.scan-result article {
+  display: grid;
+  grid-template-columns: auto minmax(100px, 0.7fr) 0.7fr 1.4fr;
+  gap: 10px;
+  align-items: center;
+  padding-top: 9px;
+  border-top: 1px solid #d4dbd4;
+}
 .principles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -157,6 +376,16 @@ h2 {
   }
   .status-panel {
     grid-template-columns: 1fr;
+  }
+  .import-heading,
+  .upload-row,
+  .risk-heading,
+  .rule-form {
+    grid-template-columns: 1fr;
+  }
+  .rule-list article,
+  .scan-result article {
+    grid-template-columns: auto 1fr;
   }
   .overall,
   .checks,

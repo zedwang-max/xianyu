@@ -30,43 +30,73 @@ services:
       timeout: 3s
       retries: 10
 
-  api:
+  migrate:
+    image: xianyu-workbench-api:local
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
+    command: ["node", "packages/db/dist/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: xianyu-workbench-api:local
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     environment:
       API_HOST: 0.0.0.0
       API_PORT: 3000
       WEB_ORIGIN: http://localhost:8080
       DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
       REDIS_URL: redis://redis:6379
+      BUILD_COMMIT: ${BUILD_COMMIT:-development}
       PLATFORM_WRITES_ENABLED: "false"
     ports:
       - "3000:3000"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   worker:
+    image: xianyu-workbench-worker:local
     build:
       context: ..
       dockerfile: infra/docker/worker.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     environment:
       DATABASE_URL: postgres://xianyu:xianyu@postgres:5432/xianyu
       REDIS_URL: redis://redis:6379
+      BUILD_COMMIT: ${BUILD_COMMIT:-development}
       PLATFORM_WRITES_ENABLED: "false"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   web:
+    image: xianyu-workbench-web:local
     build:
       context: ..
       dockerfile: infra/docker/web.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-development}
     ports:
       - "8080:80"
     depends_on:
-      - api
+      api: { condition: service_healthy }
 
 volumes:
   postgres-data:
