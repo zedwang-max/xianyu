@@ -19,6 +19,7 @@ scope:
     - tasks/active/CODEX-06-job-liveness/**
     - apps/api/src/app.ts
     - apps/worker/src/main.ts
+    - apps/worker/src/job-liveness.ts
     - apps/worker/src/**/*.test.ts
     - packages/queue/src/index.ts
     - packages/db/src/job-repository.ts
