@@ -91,3 +91,50 @@ export const contentRiskScanSchema = z.object({
 });
 
 export type ContentRiskScanInput = z.infer<typeof contentRiskScanSchema>;
+
+export const mobileInboxKindSchema = z.enum(["buyer_message", "sourcing_lead"]);
+
+export const createMobileInboxItemSchema = z.object({
+  idempotencyKey: z.string().uuid(),
+  contentText: z.string().min(1).max(20_000),
+  sourceApp: z.string().trim().min(1).max(120).optional(),
+  kind: mobileInboxKindSchema,
+});
+
+export type CreateMobileInboxItemInput = z.infer<typeof createMobileInboxItemSchema>;
+
+export const pushSubscriptionSchema = z.object({
+  endpoint: z
+    .url()
+    .max(2_000)
+    .refine((value) => new URL(value).protocol === "https:", {
+      message: "Push endpoint must use HTTPS",
+    }),
+  expirationTime: z.number().nonnegative().nullable().optional(),
+  keys: z.object({
+    p256dh: z.string().min(20).max(500),
+    auth: z.string().min(8).max(200),
+  }),
+});
+
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z
+    .url()
+    .max(2_000)
+    .refine((value) => new URL(value).protocol === "https:", {
+      message: "Push endpoint must use HTTPS",
+    }),
+});
+
+export const pushNotificationSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  body: z.string().trim().min(1).max(500),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((value) => value.startsWith("/") && !value.startsWith("//"), {
+      message: "Notification URL must be a same-origin relative path",
+    }),
+});

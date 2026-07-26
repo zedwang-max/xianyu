@@ -50,6 +50,13 @@
       "when": 1785090600000,
       "tag": "0006_virtual_goods_risk_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1785101400000,
+      "tag": "0007_mobile_pwa",
+      "breakpoints": true
     }
   ]
 }

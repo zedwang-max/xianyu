@@ -1,7 +1,11 @@
 import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { apiBaseUrl, buildCommit } from "./env";
+import { apiBaseUrl, buildCommit } from "./env.js";
+import { MobileHub, OfflineNotice } from "./mobile/MobileHub.js";
+import { registerPwa } from "./mobile/pwa.js";
 import "./styles.css";
+
+void registerPwa();
 
 type Check = "ok" | "error" | "disabled";
 interface Health {
@@ -347,12 +351,18 @@ function App() {
     : 0;
 
   if (authLoading) {
-    return <main className="auth-shell">正在恢复登录会话…</main>;
+    return (
+      <main className="auth-shell">
+        <OfflineNotice />
+        正在恢复登录会话…
+      </main>
+    );
   }
 
   if (!authSession) {
     return (
       <main className="auth-shell">
+        <OfflineNotice />
         <section className="login-card" aria-labelledby="login-heading">
           <p className="eyebrow">SELLER WORKBENCH / INVITATION ONLY</p>
           <h1 id="login-heading">登录经营工作台</h1>
@@ -397,6 +407,7 @@ function App() {
 
   return (
     <main className="shell">
+      <OfflineNotice />
       <header className="hero">
         <p className="eyebrow">SELLER OPERATIONS / FOUNDATION</p>
         <h1>
@@ -443,6 +454,8 @@ function App() {
         </p>
         {error && <p className="error">{error}</p>}
       </section>
+
+      <MobileHub apiBaseUrl={apiBaseUrl} workspaceId={workspaceId} />
 
       <section className="import-panel" aria-labelledby="import-heading">
         <div className="import-heading">
