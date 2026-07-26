@@ -1,0 +1,14 @@
+{
+  "taskId": "CODEX-06",
+  "status": "in_progress",
+  "phase": "contract_approved",
+  "updatedAt": "2026-07-26T08:42:00.000Z",
+  "completed": [
+    "Verified CODEX-05 archive merge 7ce333abdb87d235ca1508227215a3f7a18de7a6 passed all five main CI jobs",
+    "Created worktree D:\\productivity\\xianyu-worktrees\\CODEX-06-job-liveness",
+    "Created branch agent/CODEX-06-job-liveness from the verified main baseline",
+    "Committed the approved task contract independently as a542c51a1e8bdf81ddd31f29c9c746cdbc329e1e"
+  ],
+  "next": "Map the existing claim, cancellation, retry, and queue paths, then add failing fault-injection tests before implementation.",
+  "blockers": []
+}
