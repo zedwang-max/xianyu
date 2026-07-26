@@ -59,7 +59,10 @@ jobs:
       - name: Apply migrations to the empty service database
         run: corepack pnpm db:migrate
       - name: Verify migration count
-        run: test "$(psql "$DATABASE_URL" -Atc 'select count(*) from drizzle.__drizzle_migrations')" = "4"
+        run: |
+          expected="$(node -p "JSON.parse(require('fs').readFileSync('packages/db/migrations/meta/_journal.json', 'utf8')).entries.length")"
+          actual="$(psql "$DATABASE_URL" -Atc 'select count(*) from drizzle.__drizzle_migrations')"
+          test "$actual" = "$expected"
       - run: corepack pnpm db:check
 
   integration:
