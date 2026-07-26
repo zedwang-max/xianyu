@@ -1,0 +1,88 @@
+id: CODEX-06
+title: Repair job liveness, cancellation recovery, and expired-lease requeue
+approved-by: user-directive-CODEX-06-roadmap
+goal: >-
+  Make database-backed jobs recover predictably from claim races, worker death,
+  expired leases, and cancellation races without allowing stale workers to
+  overwrite a newer owner or terminal state.
+business_context: >-
+  CSV import and risk review are not deliverable when BullMQ can acknowledge an
+  unclaimed job, expired RUNNING rows can remain orphaned, or cancellation leaves
+  the import batch inconsistent. This repair is the reliability prerequisite for
+  authentication and later paid workflow slices.
+dependencies:
+  - CODEX-05 merged and archived by pull request 5
+  - main baseline 7ce333abdb87d235ca1508227215a3f7a18de7a6
+  - CODEX-04 lease and fencing implementation
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-06-job-liveness/**
+    - apps/api/src/app.ts
+    - apps/worker/src/main.ts
+    - apps/worker/src/job-liveness.ts
+    - apps/worker/src/**/*.test.ts
+    - packages/queue/src/index.ts
+    - packages/db/src/job-repository.ts
+    - packages/db/src/catalog-repository.ts
+    - packages/domain/src/jobs/job-run.ts
+    - packages/domain/src/jobs/job-run.test.ts
+    - tests/integration/job-liveness.test.ts
+    - tests/integration/catalog-csv-import.test.ts
+    - tests/integration/auth-tenant-job-concurrency.test.ts
+  forbidden_paths:
+    - packages/db/src/schema/**
+    - packages/db/migrations/**
+    - packages/platform/**
+    - packages/application/src/orchestration/platform-action-orchestrator.ts
+    - apps/web/**
+    - .github/workflows/**
+    - infra/docker-compose.yml
+    - pnpm-lock.yaml
+non_goals:
+  - Authentication, session, invitation, or login UI work from CODEX-07
+  - Risk dictionary, OpenCC, pinyin, or matching work from CODEX-08
+  - CSV encoding, header aliases, or parser compatibility work from CODEX-09
+  - Shared schema or migration changes
+  - Platform automation, private APIs, cookies, RPA, or new platform capabilities
+constraints:
+  - PostgreSQL remains the source of truth and BullMQ remains scheduling only
+  - NOT_CLAIMED must cause retry or delayed rescheduling with delay at least leaseMs
+  - Queue backoff base must be greater than leaseMs
+  - Expired cancellation claims finish directly as CANCELLED
+  - Every renew, checkpoint, finish, and fail continues to enforce owner and fencing token
+  - A stale worker cannot commit after lease takeover
+  - Terminal states remain monotonic
+  - No destructive migration or production data is used
+acceptance_criteria:
+  - NOT_CLAIMED is retryable or delayed for at least the lease duration
+  - acquireLease can claim expired CANCELLATION_REQUESTED work and completes it as CANCELLED
+  - A rejected finish rereads state and routes to the correct terminal outcome
+  - A periodic reaper requeues RUNNING jobs whose lease expired
+  - Queue retry backoff starts above leaseMs
+  - Cancelling a PENDING import synchronizes its batch status
+  - Fault-injection integration tests cover worker death, cancellation races, expired leases, and stale owners
+  - Existing fencing, workspace isolation, architecture, compliance, and governance gates pass
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration:required
+  - corepack pnpm test:contract
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - corepack pnpm governance:check
+  - git diff --check
+security_considerations:
+  - Never log job payloads, CSV contents, credentials, tokens, or user data
+  - Lease recovery must preserve workspace-scoped repository access
+  - Recovery writes must use atomic conditions and fencing checks
+compliance_considerations:
+  - Platform capabilities remain DENIED
+  - No platform endpoint, scope, protocol, credential, or automated interaction is added
+rollback_plan: >-
+  Revert the CODEX-06 implementation commits. The task introduces no schema
+  migration, so rollback restores the previous worker and repository behavior
+  without data conversion.

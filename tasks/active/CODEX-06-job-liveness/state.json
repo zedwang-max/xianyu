@@ -1,0 +1,23 @@
+{
+  "taskId": "CODEX-06",
+  "status": "in_progress",
+  "phase": "local_validation_complete",
+  "updatedAt": "2026-07-26T08:52:00.000Z",
+  "completed": [
+    "Verified CODEX-05 archive merge 7ce333abdb87d235ca1508227215a3f7a18de7a6 passed all five main CI jobs",
+    "Created worktree D:\\productivity\\xianyu-worktrees\\CODEX-06-job-liveness",
+    "Created branch agent/CODEX-06-job-liveness from the verified main baseline",
+    "Committed the approved task contract independently as a542c51a1e8bdf81ddd31f29c9c746cdbc329e1e",
+    "Added the approved worker liveness module path in isolated task contract commit 9b6ad2f",
+    "Committed retry, cancellation takeover, terminal rerouting, expired lease requeue, queue backoff, and pending batch synchronization as 3a68806c5b022087c9a5df9d4936b06fe78c03fe",
+    "Passed 6 new real PostgreSQL and Memurai fault-injection tests",
+    "Passed 13 affected integration tests, 12 unit tests, and 24 contract tests",
+    "Passed build, typecheck, lint, format, architecture, compliance, secrets, and governance checks",
+    "Added a real child-process kill to the expired lease integration scenario in 26c98a4145f3e3a24125618f43f32ceeba22d009",
+    "Passed the required integration gate with 19 executed, 0 skipped, and 19 passed",
+    "Passed the full Vitest suite with 55 tests in 16 files",
+    "Stopped the synthetic PostgreSQL and Memurai runtimes and verified ports 5432 and 6379 were released"
+  ],
+  "next": "Push the CODEX-06 branch, open a pull request, and require all remote CI jobs before merge.",
+  "blockers": []
+}
