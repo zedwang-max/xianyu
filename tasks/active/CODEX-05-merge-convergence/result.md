@@ -1,6 +1,7 @@
 # CODEX-05 Result
 
-Status: local implementation complete; remote CI and merge pending.
+Status: complete; pull request 4 has passed all remote gates and is ready to
+merge.
 
 ## Delivered
 
@@ -37,6 +38,23 @@ The first unconfigured `pnpm test` attempt failed as designed because
 zero tests rather than silently skipping. The configured rerun used the local
 synthetic PostgreSQL/Memurai instances and passed. Both instances were stopped
 after validation.
+
+## Remote validation
+
+GitHub Actions run `30194116104` initially rejected four documented XY hashes
+because their recovery branches existed only locally. The migration,
+integration/Compose build, and Playwright jobs passed. After publishing the
+three retained XY branches, the failed static jobs were rerun and all five jobs
+were successful:
+
+- empty-database migration: success;
+- required integration and Compose build: success;
+- mock and real Playwright: 4 passed;
+- Ubuntu static including governance: success;
+- Windows static including governance: success.
+
+No platform capability, schema, application behavior, or production data was
+changed by the recovery-branch publication.
 
 ## Recovery
 
