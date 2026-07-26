@@ -3,14 +3,13 @@ import cors from "@fastify/cors";
 import Fastify from "fastify";
 import {
   catalogImportFilenameSchema,
-  catalogImportWorkspaceSchema,
   contentRiskScanSchema,
-  contentRiskWorkspaceSchema,
   contentRuleIdSchema,
   createContentRuleSchema,
   createDemoJobSchema,
 } from "@xianyu/contracts";
 import {
+  AuthRepository,
   CatalogRepository,
   ContentRiskRepository,
   JobRunRepository,
@@ -29,6 +28,7 @@ import { createLogger } from "@xianyu/observability";
 import { PlatformAdapterRegistry } from "@xianyu/platform";
 import { DEMO_JOB_QUEUE, createCatalogImportQueue, createDemoJobQueue } from "@xianyu/queue";
 import type { AppConfig } from "@xianyu/config";
+import type { AuthenticatedWorkspaceContext } from "@xianyu/db";
 
 export function buildApp(config: AppConfig) {
   const logger = createLogger(config.LOG_LEVEL);
@@ -42,6 +42,7 @@ export function buildApp(config: AppConfig) {
     },
   });
   const { db, sql } = createDatabase(config.DATABASE_URL);
+  const authRepository = new AuthRepository(db);
   const repository = new JobRunRepository(db);
   const catalogRepository = new CatalogRepository(db);
   const contentRiskRepository = new ContentRiskRepository(db);
@@ -50,6 +51,12 @@ export function buildApp(config: AppConfig) {
     config.REDIS_URL,
   );
   const adapterRegistry = new PlatformAdapterRegistry();
+  const authContexts = new WeakMap<object, AuthenticatedWorkspaceContext>();
+  const getAuthContext = (request: object) => {
+    const context = authContexts.get(request);
+    if (!context) throw new Error("Authenticated workspace context is missing");
+    return context;
+  };
 
   app.register(cors, { origin: config.WEB_ORIGIN });
   app.addContentTypeParser(
@@ -61,6 +68,51 @@ export function buildApp(config: AppConfig) {
   app.addHook("onSend", (request, reply, _payload, done) => {
     reply.header("x-correlation-id", request.id);
     done();
+  });
+
+  app.addHook("preHandler", async (request, reply) => {
+    if (!request.url.startsWith("/api/") || request.url === "/api/capabilities") return;
+
+    const authorization = request.headers.authorization;
+    const workspaceSelector = request.headers["x-workspace-id"];
+    if (
+      typeof authorization !== "string" ||
+      !authorization.startsWith("Bearer ") ||
+      authorization.length <= "Bearer ".length
+    ) {
+      return reply.code(401).send({
+        code: "AUTHENTICATION_REQUIRED",
+        message: "需要有效登录会话",
+        correlationId: request.id,
+      });
+    }
+    if (typeof workspaceSelector !== "string" || workspaceSelector.trim().length === 0) {
+      return reply.code(400).send({
+        code: "WORKSPACE_REQUIRED",
+        message: "需要选择 workspace",
+        correlationId: request.id,
+      });
+    }
+
+    const tokenHash = createHash("sha256")
+      .update(authorization.slice("Bearer ".length), "utf8")
+      .digest("hex");
+    const result = await authRepository.authenticate(tokenHash, workspaceSelector.trim());
+    if (result.kind === "invalid_session") {
+      return reply.code(401).send({
+        code: "INVALID_SESSION",
+        message: "登录会话无效或已过期",
+        correlationId: request.id,
+      });
+    }
+    if (result.kind === "forbidden_workspace") {
+      return reply.code(403).send({
+        code: "WORKSPACE_FORBIDDEN",
+        message: "无权访问该 workspace",
+        correlationId: request.id,
+      });
+    }
+    authContexts.set(request, result.context);
   });
 
   app.get("/health/live", () => ({
@@ -124,6 +176,7 @@ export function buildApp(config: AppConfig) {
   });
 
   app.post("/api/jobs/demo", async (request, reply) => {
+    const context = getAuthContext(request);
     const parsed = createDemoJobSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -133,7 +186,11 @@ export function buildApp(config: AppConfig) {
         correlationId: request.id,
       });
     }
-    const run = createJobRun({ ...parsed.data, type: "demo-resumable-job" });
+    const run = createJobRun({
+      workspaceId: context.workspaceId,
+      totalItems: parsed.data.totalItems,
+      type: "demo-resumable-job",
+    });
     await repository.create({
       id: run.id,
       workspaceId: run.workspaceId,
@@ -142,7 +199,7 @@ export function buildApp(config: AppConfig) {
     });
     await queue.add(
       "process-demo-items",
-      { jobRunId: run.id },
+      { jobRunId: run.id, workspaceId: context.workspaceId },
       {
         jobId: run.id,
         attempts: 5,
@@ -155,9 +212,7 @@ export function buildApp(config: AppConfig) {
   });
 
   app.post("/api/imports/catalog", async (request, reply) => {
-    const workspaceResult = catalogImportWorkspaceSchema.safeParse(
-      request.headers["x-workspace-id"],
-    );
+    const context = getAuthContext(request);
     let decodedFilename = "catalog.csv";
     try {
       decodedFilename = decodeURIComponent(
@@ -173,7 +228,7 @@ export function buildApp(config: AppConfig) {
       });
     }
     const filenameResult = catalogImportFilenameSchema.safeParse(decodedFilename);
-    if (!workspaceResult.success || !filenameResult.success || !Buffer.isBuffer(request.body)) {
+    if (!filenameResult.success || !Buffer.isBuffer(request.body)) {
       return reply.code(400).send({
         code: "INVALID_IMPORT_REQUEST",
         message: "需要 workspace、CSV 文件名和 text/csv 文件内容",
@@ -198,7 +253,7 @@ export function buildApp(config: AppConfig) {
     const created = await catalogRepository.createImport({
       id: randomUUID(),
       jobRunId: randomUUID(),
-      workspaceId: workspaceResult.data,
+      workspaceId: context.workspaceId,
       filename: filenameResult.data,
       fileHash: parsed.fileHash,
       sourceContent: parsed.text,
@@ -206,7 +261,7 @@ export function buildApp(config: AppConfig) {
     });
     await catalogQueue.add(
       "process-catalog-csv",
-      { jobRunId: created.batch.jobRunId },
+      { jobRunId: created.batch.jobRunId, workspaceId: context.workspaceId },
       {
         jobId: created.batch.jobRunId,
         attempts: 5,
@@ -231,15 +286,8 @@ export function buildApp(config: AppConfig) {
   });
 
   app.get<{ Params: { id: string } }>("/api/imports/catalog/:id", async (request, reply) => {
-    const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
-    if (!workspace.success) {
-      return reply.code(400).send({
-        code: "INVALID_WORKSPACE",
-        message: "缺少有效的 workspace",
-        correlationId: request.id,
-      });
-    }
-    const found = await catalogRepository.findImport(request.params.id, workspace.data);
+    const context = getAuthContext(request);
+    const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
     if (!found) {
       return reply.code(404).send({
         code: "IMPORT_NOT_FOUND",
@@ -264,15 +312,8 @@ export function buildApp(config: AppConfig) {
   app.post<{ Params: { id: string } }>(
     "/api/imports/catalog/:id/cancel",
     async (request, reply) => {
-      const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
-      if (!workspace.success) {
-        return reply.code(400).send({
-          code: "INVALID_WORKSPACE",
-          message: "缺少有效的 workspace",
-          correlationId: request.id,
-        });
-      }
-      const found = await catalogRepository.findImport(request.params.id, workspace.data);
+      const context = getAuthContext(request);
+      const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
       if (!found) {
         return reply.code(404).send({
           code: "IMPORT_NOT_FOUND",
@@ -280,22 +321,31 @@ export function buildApp(config: AppConfig) {
           correlationId: request.id,
         });
       }
-      if (["COMPLETED", "FAILED", "CANCELLED"].includes(found.job.status)) {
-        return reply.code(200).send({ id: found.batch.id, status: found.job.status });
+      const cancellation = await repository.requestCancellation(found.batch.jobRunId, {
+        workspaceId: context.workspaceId,
+        actorId: context.userId,
+        correlationId: request.id,
+      });
+      if (cancellation.kind === "conflict") {
+        return reply.code(409).send({
+          code: "ILLEGAL_JOB_TRANSITION",
+          id: found.batch.id,
+          status: cancellation.job.status,
+          correlationId: request.id,
+        });
       }
-      const job = await repository.requestCancellation(found.batch.jobRunId);
-      return reply.code(202).send({ id: found.batch.id, status: job?.status });
+      if (cancellation.kind === "not_found") {
+        return reply.code(404).send({ code: "IMPORT_NOT_FOUND", correlationId: request.id });
+      }
+      return reply.code(202).send({ id: found.batch.id, status: cancellation.job.status });
     },
   );
 
   app.get<{ Params: { id: string } }>(
     "/api/imports/catalog/:id/errors.csv",
     async (request, reply) => {
-      const workspace = catalogImportWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
-      if (!workspace.success) {
-        return reply.code(400).send({ code: "INVALID_WORKSPACE", message: "缺少有效的 workspace" });
-      }
-      const found = await catalogRepository.findImport(request.params.id, workspace.data);
+      const context = getAuthContext(request);
+      const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
       if (!found) {
         return reply.code(404).send({ code: "IMPORT_NOT_FOUND", message: "未找到导入任务" });
       }
@@ -309,22 +359,15 @@ export function buildApp(config: AppConfig) {
     },
   );
 
-  app.get("/api/content-rules", async (request, reply) => {
-    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
-    if (!workspace.success) {
-      return reply.code(400).send({
-        code: "INVALID_WORKSPACE",
-        message: "缺少有效的 workspace",
-        correlationId: request.id,
-      });
-    }
-    return { rules: await contentRiskRepository.listRules(workspace.data) };
+  app.get("/api/content-rules", async (request) => {
+    const context = getAuthContext(request);
+    return { rules: await contentRiskRepository.listRules(context.workspaceId) };
   });
 
   app.post<{ Body: unknown }>("/api/content-rules", async (request, reply) => {
-    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const context = getAuthContext(request);
     const input = createContentRuleSchema.safeParse(request.body);
-    if (!workspace.success || !input.success) {
+    if (!input.success) {
       return reply.code(400).send({
         code: "INVALID_CONTENT_RULE",
         message: "规则词、级别、分类或建议不合法",
@@ -340,7 +383,7 @@ export function buildApp(config: AppConfig) {
       });
     }
     const created = await contentRiskRepository.createRule({
-      workspaceId: workspace.data,
+      workspaceId: context.workspaceId,
       term: input.data.term,
       normalizedTerm,
       severity: input.data.severity,
@@ -358,16 +401,16 @@ export function buildApp(config: AppConfig) {
   });
 
   app.post<{ Params: { id: string } }>("/api/content-rules/:id/disable", async (request, reply) => {
-    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const context = getAuthContext(request);
     const ruleId = contentRuleIdSchema.safeParse(request.params.id);
-    if (!workspace.success || !ruleId.success) {
+    if (!ruleId.success) {
       return reply.code(400).send({
         code: "INVALID_CONTENT_RULE",
         message: "workspace 或规则 ID 不合法",
         correlationId: request.id,
       });
     }
-    const rule = await contentRiskRepository.disableRule(ruleId.data, workspace.data);
+    const rule = await contentRiskRepository.disableRule(ruleId.data, context.workspaceId);
     if (!rule) {
       return reply.code(404).send({
         code: "CONTENT_RULE_NOT_FOUND",
@@ -379,9 +422,9 @@ export function buildApp(config: AppConfig) {
   });
 
   app.post<{ Body: unknown }>("/api/content-risk/scan", async (request, reply) => {
-    const workspace = contentRiskWorkspaceSchema.safeParse(request.headers["x-workspace-id"]);
+    const context = getAuthContext(request);
     const input = contentRiskScanSchema.safeParse(request.body);
-    if (!workspace.success || !input.success) {
+    if (!input.success) {
       return reply.code(400).send({
         code: "INVALID_CONTENT_SCAN",
         message: "workspace 或扫描文本不合法",
@@ -392,11 +435,11 @@ export function buildApp(config: AppConfig) {
     try {
       const result = scanContentRisk(
         input.data.text,
-        await contentRiskRepository.listActiveRules(workspace.data),
+        await contentRiskRepository.listActiveRules(context.workspaceId),
       );
       const contentHash = createHash("sha256").update(input.data.text, "utf8").digest("hex");
       const scan = await contentRiskRepository.recordScan({
-        workspaceId: workspace.data,
+        workspaceId: context.workspaceId,
         contentHash,
         characterCount: input.data.text.length,
         blockCount: result.blockCount,
@@ -417,7 +460,8 @@ export function buildApp(config: AppConfig) {
   });
 
   app.get<{ Params: { id: string } }>("/api/jobs/:id", async (request, reply) => {
-    const job = await repository.find(request.params.id);
+    const context = getAuthContext(request);
+    const job = await repository.find(request.params.id, context.workspaceId);
     if (!job) {
       return reply.code(404).send({
         code: "JOB_NOT_FOUND",
@@ -429,15 +473,27 @@ export function buildApp(config: AppConfig) {
   });
 
   app.post<{ Params: { id: string } }>("/api/jobs/:id/cancel", async (request, reply) => {
-    const job = await repository.requestCancellation(request.params.id);
-    if (!job) {
+    const context = getAuthContext(request);
+    const result = await repository.requestCancellation(request.params.id, {
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      correlationId: request.id,
+    });
+    if (result.kind === "not_found") {
       return reply.code(404).send({
         code: "JOB_NOT_FOUND",
         message: "未找到任务",
         correlationId: request.id,
       });
     }
-    return reply.code(202).send(job);
+    if (result.kind === "conflict") {
+      return reply.code(409).send({
+        code: "ILLEGAL_JOB_TRANSITION",
+        status: result.job.status,
+        correlationId: request.id,
+      });
+    }
+    return reply.code(202).send(result.job);
   });
 
   app.setErrorHandler((error, request, reply) => {

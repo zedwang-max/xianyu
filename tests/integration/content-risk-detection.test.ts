@@ -7,6 +7,7 @@ const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required for content-risk integration tests");
 const workspaceA = `test-risk-a-${randomUUID()}`;
 const workspaceB = `test-risk-b-${randomUUID()}`;
+const ownerUserId = `test-risk-owner-${randomUUID()}`;
 const database = createDatabase(databaseUrl, 1);
 
 describe("content risk database integration", () => {
@@ -14,12 +15,24 @@ describe("content risk database integration", () => {
 
   beforeAll(async () => {
     await database.sql`select 1`;
+    await database.sql`
+      insert into users (id, display_name)
+      values (${ownerUserId}, 'Synthetic risk owner')
+    `;
+    await database.sql`
+      insert into workspaces (id, name, owner_user_id)
+      values
+        (${workspaceA}, 'Risk A', ${ownerUserId}),
+        (${workspaceB}, 'Risk B', ${ownerUserId})
+    `;
     repository = new ContentRiskRepository(database.db);
   });
 
   afterAll(async () => {
     await database.sql`delete from content_scans where workspace_id in (${workspaceA}, ${workspaceB})`;
     await database.sql`delete from content_rules where workspace_id in (${workspaceA}, ${workspaceB})`;
+    await database.sql`delete from workspaces where id in (${workspaceA}, ${workspaceB})`;
+    await database.sql`delete from users where id = ${ownerUserId}`;
     await database.sql.end();
   });
 

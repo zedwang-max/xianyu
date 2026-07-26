@@ -56,7 +56,7 @@ jobs:
       - name: Apply migrations to the empty service database
         run: corepack pnpm db:migrate
       - name: Verify migration count
-        run: test "$(psql "$DATABASE_URL" -Atc 'select count(*) from drizzle.__drizzle_migrations')" = "3"
+        run: test "$(psql "$DATABASE_URL" -Atc 'select count(*) from drizzle.__drizzle_migrations')" = "4"
       - run: corepack pnpm db:check
 
   integration:

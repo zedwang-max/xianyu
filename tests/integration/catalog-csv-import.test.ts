@@ -12,6 +12,7 @@ if (!databaseUrl) throw new Error("DATABASE_URL is required for catalog integrat
 const workspaceA = `test-catalog-a-${randomUUID()}`;
 const workspaceB = `test-catalog-b-${randomUUID()}`;
 const workspaceC = `test-catalog-c-${randomUUID()}`;
+const ownerUserId = `test-catalog-owner-${randomUUID()}`;
 const database = createDatabase(databaseUrl, 1);
 
 describe("catalog CSV database integration", () => {
@@ -25,14 +26,28 @@ describe("catalog CSV database integration", () => {
 
   beforeAll(async () => {
     await database.sql`select 1`;
+    await database.sql`
+      insert into users (id, display_name)
+      values (${ownerUserId}, 'Synthetic catalog owner')
+    `;
+    await database.sql`
+      insert into workspaces (id, name, owner_user_id)
+      values
+        (${workspaceA}, 'Catalog A', ${ownerUserId}),
+        (${workspaceB}, 'Catalog B', ${ownerUserId}),
+        (${workspaceC}, 'Catalog C', ${ownerUserId})
+    `;
     catalogRepository = new CatalogRepository(database.db);
     jobRepository = new JobRunRepository(database.db);
   });
 
   afterAll(async () => {
+    await database.sql`delete from audit_events where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
     await database.sql`delete from product_variants where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
     await database.sql`delete from products where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
     await database.sql`delete from job_runs where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
+    await database.sql`delete from workspaces where id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
+    await database.sql`delete from users where id = ${ownerUserId}`;
     await database.sql.end();
   });
 
@@ -60,19 +75,38 @@ describe("catalog CSV database integration", () => {
     expect(otherWorkspace.batch.id).not.toBe(first.batch.id);
 
     for (const created of [first, otherWorkspace]) {
-      await jobRepository.acquireLease(created.batch.jobRunId, "integration-worker", 30_000);
+      const claim = await jobRepository.acquireLease({
+        jobRunId: created.batch.jobRunId,
+        workspaceId: created.batch.workspaceId,
+        workerId: "integration-worker",
+        leaseMs: 30_000,
+        correlationId: randomUUID(),
+      });
+      expect(claim).toBeDefined();
       await catalogRepository.processChunk({
         batchId: created.batch.id,
         jobRunId: created.batch.jobRunId,
         workspaceId: created.batch.workspaceId,
         workerId: "integration-worker",
+        fencingToken: claim!.fencingToken,
+        actorId: "integration-worker",
+        correlationId: randomUUID(),
         leaseMs: 30_000,
         sequence: 1,
         cursor: 1,
         entries: parsed.entries,
         errorReportAppend: "",
       });
-      await catalogRepository.finishImport(created.batch.id, created.batch.jobRunId, "COMPLETED");
+      await catalogRepository.finishImport({
+        batchId: created.batch.id,
+        jobRunId: created.batch.jobRunId,
+        workspaceId: created.batch.workspaceId,
+        workerId: "integration-worker",
+        fencingToken: claim!.fencingToken,
+        actorId: "integration-worker",
+        correlationId: randomUUID(),
+        status: "COMPLETED",
+      });
     }
 
     const products = await database.sql`
@@ -86,7 +120,7 @@ describe("catalog CSV database integration", () => {
     expect(products.every((row) => row.count === 1)).toBe(true);
   });
 
-  it("preserves cancellation when an in-flight chunk checkpoints", async () => {
+  it("rejects a chunk checkpoint after cancellation is requested", async () => {
     const created = await catalogRepository.createImport({
       id: randomUUID(),
       jobRunId: randomUUID(),
@@ -96,13 +130,27 @@ describe("catalog CSV database integration", () => {
       sourceContent: parsed.text,
       totalRows: parsed.entries.length,
     });
-    await jobRepository.acquireLease(created.batch.jobRunId, "integration-worker", 30_000);
-    await jobRepository.requestCancellation(created.batch.jobRunId);
-    await catalogRepository.processChunk({
+    const claim = await jobRepository.acquireLease({
+      jobRunId: created.batch.jobRunId,
+      workspaceId: workspaceC,
+      workerId: "integration-worker",
+      leaseMs: 30_000,
+      correlationId: randomUUID(),
+    });
+    expect(claim).toBeDefined();
+    await jobRepository.requestCancellation(created.batch.jobRunId, {
+      workspaceId: workspaceC,
+      actorId: ownerUserId,
+      correlationId: randomUUID(),
+    });
+    const checkpointed = await catalogRepository.processChunk({
       batchId: created.batch.id,
       jobRunId: created.batch.jobRunId,
       workspaceId: workspaceC,
       workerId: "integration-worker",
+      fencingToken: claim!.fencingToken,
+      actorId: "integration-worker",
+      correlationId: randomUUID(),
       leaseMs: 30_000,
       sequence: 1,
       cursor: 1,
@@ -110,8 +158,9 @@ describe("catalog CSV database integration", () => {
       errorReportAppend: "",
     });
 
-    const job = await jobRepository.find(created.batch.jobRunId);
+    const job = await jobRepository.find(created.batch.jobRunId, workspaceC);
+    expect(checkpointed).toBe(false);
     expect(job?.status).toBe("CANCELLATION_REQUESTED");
-    expect(job?.processedItems).toBe(1);
+    expect(job?.processedItems).toBe(0);
   });
 });

@@ -54,7 +54,15 @@ interface ContentRiskScan {
   }>;
 }
 
-const workspaceId = "local-workspace";
+const workspaceId = window.localStorage.getItem("xianyu.workspaceId") ?? "local-workspace";
+const authHeaders = (extra: Record<string, string> = {}) => {
+  const sessionToken = window.localStorage.getItem("xianyu.sessionToken");
+  return {
+    ...extra,
+    "x-workspace-id": workspaceId,
+    ...(sessionToken ? { authorization: `Bearer ${sessionToken}` } : {}),
+  };
+};
 
 function App() {
   const [health, setHealth] = useState<Health | null>(null);
@@ -93,7 +101,7 @@ function App() {
     const loadRules = async () => {
       try {
         const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
-          headers: { "x-workspace-id": workspaceId },
+          headers: authHeaders(),
         });
         const body = (await response.json()) as { rules?: ContentRule[]; message?: string };
         if (!response.ok) throw new Error(body.message ?? "无法读取内容规则");
@@ -112,7 +120,7 @@ function App() {
     const load = async () => {
       try {
         const response = await fetch(`${apiBaseUrl}/api/imports/catalog/${catalogImport.id}`, {
-          headers: { "x-workspace-id": workspaceId },
+          headers: authHeaders(),
         });
         const body = (await response.json()) as CatalogImport | { message?: string };
         if (!response.ok) throw new Error("message" in body ? body.message : "无法读取导入进度");
@@ -132,11 +140,10 @@ function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/imports/catalog`, {
         method: "POST",
-        headers: {
+        headers: authHeaders({
           "content-type": "text/csv",
-          "x-workspace-id": workspaceId,
           "x-file-name": encodeURIComponent(file.name),
-        },
+        }),
         body: file,
       });
       const body = (await response.json()) as CatalogImport | { message?: string };
@@ -153,7 +160,7 @@ function App() {
     if (!catalogImport) return;
     const response = await fetch(`${apiBaseUrl}/api/imports/catalog/${catalogImport.id}/cancel`, {
       method: "POST",
-      headers: { "x-workspace-id": workspaceId },
+      headers: authHeaders(),
     });
     if (!response.ok) {
       setImportError("取消请求失败");
@@ -166,7 +173,7 @@ function App() {
     if (!catalogImport) return;
     const response = await fetch(
       `${apiBaseUrl}/api/imports/catalog/${catalogImport.id}/errors.csv`,
-      { headers: { "x-workspace-id": workspaceId } },
+      { headers: authHeaders() },
     );
     if (!response.ok) {
       setImportError("错误报告下载失败");
@@ -186,10 +193,9 @@ function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
         method: "POST",
-        headers: {
+        headers: authHeaders({
           "content-type": "application/json",
-          "x-workspace-id": workspaceId,
-        },
+        }),
         body: JSON.stringify({
           term: ruleTerm,
           severity: ruleSeverity,
@@ -212,7 +218,7 @@ function App() {
   const disableContentRule = async (ruleId: string) => {
     const response = await fetch(`${apiBaseUrl}/api/content-rules/${ruleId}/disable`, {
       method: "POST",
-      headers: { "x-workspace-id": workspaceId },
+      headers: authHeaders(),
     });
     if (!response.ok) {
       setRiskError("停用规则失败");
@@ -229,10 +235,9 @@ function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/content-risk/scan`, {
         method: "POST",
-        headers: {
+        headers: authHeaders({
           "content-type": "application/json",
-          "x-workspace-id": workspaceId,
-        },
+        }),
         body: JSON.stringify({ text: scanText }),
       });
       const body = (await response.json()) as ContentRiskScan | { message?: string };
