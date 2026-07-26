@@ -12,6 +12,7 @@
   "dependencies": {
     "@fastify/cors": "11.3.0",
     "@fastify/rate-limit": "11.1.0",
+    "@xianyu/application": "workspace:*",
     "@xianyu/config": "workspace:*",
     "@xianyu/contracts": "workspace:*",
     "@xianyu/db": "workspace:*",

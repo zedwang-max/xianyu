@@ -364,11 +364,15 @@ export const contentRules = pgTable(
     category: text("category").notNull(),
     suggestion: text("suggestion"),
     enabled: boolean("enabled").notNull().default(true),
+    builtIn: boolean("built_in").notNull().default(false),
+    seedKey: text("seed_key"),
+    sourceId: text("source_id"),
     createdAt,
     updatedAt,
   },
   (table) => [
     uniqueIndex("content_rule_workspace_term_unique").on(table.workspaceId, table.normalizedTerm),
+    uniqueIndex("content_rule_workspace_seed_unique").on(table.workspaceId, table.seedKey),
     index("content_rule_workspace_enabled_idx").on(table.workspaceId, table.enabled),
   ],
 );

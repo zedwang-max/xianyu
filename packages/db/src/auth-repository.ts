@@ -1,7 +1,9 @@
 import { and, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "./client.js";
+import { createDefaultContentRuleRows } from "./content-risk-repository.js";
 import {
   authSessions,
+  contentRules,
   registrationInvites,
   users,
   workspaceMemberships,
@@ -213,6 +215,12 @@ export class AuthRepository {
         userId: input.userId,
         role: "OWNER",
       });
+      await tx
+        .insert(contentRules)
+        .values(createDefaultContentRuleRows(input.workspaceId))
+        .onConflictDoNothing({
+          target: [contentRules.workspaceId, contentRules.seedKey],
+        });
       return {
         kind: "registered" as const,
         workspace: { id: input.workspaceId, name: input.workspaceName, role: "OWNER" },

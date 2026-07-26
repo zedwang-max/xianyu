@@ -49,6 +49,9 @@ importers:
       "@fastify/rate-limit":
         specifier: 11.1.0
         version: 11.1.0
+      "@xianyu/application":
+        specifier: workspace:*
+        version: link:../../packages/application
       "@xianyu/config":
         specifier: workspace:*
         version: link:../../packages/config
@@ -141,6 +144,12 @@ importers:
       "@xianyu/platform":
         specifier: workspace:*
         version: link:../platform
+      opencc-js:
+        specifier: 1.4.1
+        version: 1.4.1
+      pinyin-pro:
+        specifier: 3.28.2
+        version: 3.28.2
 
   packages/config:
     dependencies:
@@ -2360,6 +2369,12 @@ packages:
       }
     engines: { node: ">=14.0.0" }
 
+  opencc-js@1.4.1:
+    resolution:
+      {
+        integrity: sha512-2lPLcrg7cnh1ATSduOxhnk/jq6KlR6w+5Ihl4wF7Z5e5Rva4vxTyugV5rZ7EiUCOZl+EDOLetIix+BhgYDCC+A==,
+      }
+
   optionator@0.9.4:
     resolution:
       {
@@ -2432,6 +2447,12 @@ packages:
         integrity: sha512-r34yH/GlQpKZbU1BvFFqOjhISRo1MNx1tWYsYvmj6KIRHSPMT2+yHOEb1SG6NMvRoHRF0a07kCOox/9yakl1vg==,
       }
     hasBin: true
+
+  pinyin-pro@3.28.2:
+    resolution:
+      {
+        integrity: sha512-jV38yxXHLfidirMC4hrXasLDozLCSq/4DfX88GnHcSEJ2+GpSedG6I9VOiEXJu6iQ5dbJC/RjmzyMuS5h/wH5A==,
+      }
 
   playwright-core@1.62.0:
     resolution:
@@ -4023,6 +4044,8 @@ snapshots:
 
   on-exit-leak-free@2.1.2: {}
 
+  opencc-js@1.4.1: {}
+
   optionator@0.9.4:
     dependencies:
       deep-is: 0.1.4
@@ -4069,6 +4092,8 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 4.2.0
+
+  pinyin-pro@3.28.2: {}
 
   playwright-core@1.62.0: {}
 

@@ -33,6 +33,8 @@ interface ContentRule {
   category: string;
   suggestion: string | null;
   enabled: boolean;
+  builtIn?: boolean;
+  sourceId?: string | null;
 }
 
 interface ContentRiskScan {
@@ -48,6 +50,7 @@ interface ContentRiskScan {
     severity: "WARN" | "BLOCK";
     category: string;
     suggestion: string | null;
+    matchMode: "EXACT" | "HOMOPHONE";
     start: number;
     end: number;
     matchedText: string;
@@ -562,11 +565,14 @@ function App() {
               <span className={`severity ${rule.severity.toLowerCase()}`}>{rule.severity}</span>
               <strong>{rule.term}</strong>
               <small>{rule.category}</small>
+              {rule.builtIn && <small>内置规则 · {rule.sourceId ?? "来源见合规文档"}</small>}
               <span>{rule.suggestion || "未填写修改建议"}</span>
-              {rule.enabled ? (
+              {rule.enabled && !rule.builtIn ? (
                 <button className="secondary" onClick={() => void disableContentRule(rule.id)}>
                   停用
                 </button>
+              ) : rule.builtIn ? (
+                <em>内置启用</em>
               ) : (
                 <em>已停用</em>
               )}
@@ -611,7 +617,10 @@ function App() {
                 <span className={`severity ${match.severity.toLowerCase()}`}>{match.severity}</span>
                 <b>{match.matchedText}</b>
                 <span>{match.category}</span>
-                <small>{match.suggestion || "请人工复核上下文"}</small>
+                <small>
+                  {match.matchMode === "HOMOPHONE" ? "同音疑似规避 · " : ""}
+                  {match.suggestion || "请人工复核上下文"}
+                </small>
               </article>
             ))}
             {scanResult.truncated && <p>命中过多，仅显示前 200 项。</p>}

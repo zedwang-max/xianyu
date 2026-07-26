@@ -15,3 +15,10 @@
 ## 开源项目观察
 
 公开项目如 [XianyuAutoAgent](https://github.com/shaxiu/XianyuAutoAgent)、[xianyu-auto-reply](https://github.com/zhinianboke/xianyu-auto-reply)、[XianYuAssistant](https://github.com/IAMLZY2018/XianYuAssistant) 和 [ai-goofish-monitor](https://github.com/Usagi-org/ai-goofish-monitor) 普遍依赖 Cookie、扫码会话、WebSocket、非官方接口或 Playwright。它们说明市场存在回复、库存、发货、发布和监控需求，但不能作为合规接入依据。本项目只借鉴后台、队列、状态管理等通用架构，不复制其账号接管和平台通信路线。
+
+## 本地内容风险复核
+
+CODEX-08 使用的广告、隐私、网络交易依据及 OpenCC、pinyin-pro 版本与
+许可证集中登记在
+[本地内容风险词库](content-risk-dictionary.md)。这些来源只支持本地人工
+复核提示，不授予平台 API 权限，也不构成法律结论或完整平台禁限售清单。
