@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { spawn } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   RetryableJobClaimError,
@@ -184,20 +186,33 @@ describe("JobRun liveness fault injection", () => {
     expect(finalStatus).toBe("CANCELLED");
   });
 
-  it("requeues an expired running job after a simulated worker kill", async () => {
+  it("requeues an expired running job after its worker process is killed", async () => {
     const job = await createJob();
+    const killedWorker = spawn(
+      process.execPath,
+      [
+        "-e",
+        "process.stdout.write('ready\\n'); setInterval(() => undefined, 1000).unref(); setTimeout(() => undefined, 60000);",
+      ],
+      { stdio: ["ignore", "pipe", "ignore"] },
+    );
+    await once(killedWorker.stdout!, "data");
+    const killedWorkerId = `fault-child-${killedWorker.pid}`;
     const killedClaim = await repository.acquireLease({
       jobRunId: job.id,
       workspaceId,
-      workerId: "worker-that-will-die",
+      workerId: killedWorkerId,
       leaseMs: JOB_LEASE_MS,
       correlationId: randomUUID(),
     });
+    expect(killedClaim?.leaseOwner).toBe(killedWorkerId);
+    expect(killedWorker.kill("SIGKILL")).toBe(true);
+    await once(killedWorker, "exit");
     await database.sql`
-      update job_runs
-      set lease_expires_at = now() - interval '1 second'
-      where id = ${job.id} and workspace_id = ${workspaceId}
-    `;
+        update job_runs
+        set lease_expires_at = now() - interval '1 second'
+        where id = ${job.id} and workspace_id = ${workspaceId}
+      `;
 
     const requeued = await requeueExpiredJobs({
       repository,
