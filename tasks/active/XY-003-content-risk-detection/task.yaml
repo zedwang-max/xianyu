@@ -1,5 +1,6 @@
 id: XY-003
 title: Workspace content risk detection
+approved-by: user-directive-CODEX-05-roadmap
 goal: >-
   Deliver a workspace-isolated configurable term-rule scanner for product copy and
   reply drafts, with normalized matching, severity, suggestions, audit metadata, and

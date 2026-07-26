@@ -1,5 +1,6 @@
 id: XY-001
 title: Catalog CSV import vertical slice
+approved-by: user-directive-CODEX-05-roadmap
 goal: >-
   Deliver a workspace-isolated, resumable CSV catalog import flow with validation,
   idempotency, row-level errors, cancellation, progress, and a usable Web page.

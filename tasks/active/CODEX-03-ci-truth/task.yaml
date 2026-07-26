@@ -1,5 +1,6 @@
 id: CODEX-03
 title: Make CI integration and Playwright gates truthful
+approved-by: user-directive-CODEX-05-roadmap
 goal: >-
   Align database and Redis environment variables across applications, tests, and CI;
   fail when required suites skip; run empty-database migrations and Playwright in CI;

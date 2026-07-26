@@ -1,5 +1,6 @@
 id: CODEX-04
 title: Authenticate workspaces and fence concurrent JobRun writers
+approved-by: user-directive-CODEX-05-roadmap
 goal: >-
   Replace spoofable workspace headers with a server-authenticated actor and
   membership-authorized workspace context, enforce tenant boundaries in

@@ -1,5 +1,6 @@
 id: XY-002
 title: Production runtime and Compose acceptance
+approved-by: user-directive-CODEX-05-roadmap
 goal: >-
   Make the built API and Worker start under plain Node, add deterministic empty-database
   migration ordering to Compose, and provide production-runtime smoke coverage.
