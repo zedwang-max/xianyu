@@ -1,12 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
-import Fastify from "fastify";
+import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyReply } from "fastify";
 import {
   catalogImportFilenameSchema,
   contentRiskScanSchema,
   contentRuleIdSchema,
+  createInvitationSchema,
   createContentRuleSchema,
   createDemoJobSchema,
+  loginSchema,
+  registerSchema,
+  resourceIdSchema,
 } from "@xianyu/contracts";
 import {
   AuthRepository,
@@ -34,6 +39,23 @@ import {
 } from "@xianyu/queue";
 import type { AppConfig } from "@xianyu/config";
 import type { AuthenticatedWorkspaceContext } from "@xianyu/db";
+import {
+  clearSessionCookie,
+  createOpaqueSecret,
+  createSessionCookie,
+  hashOpaqueSecret,
+  hashPassword,
+  readSessionCookie,
+  verifyPassword,
+} from "./auth.js";
+
+const correlationIdPattern = /^[\w-]{1,64}$/;
+const authenticationPublicPaths = new Set([
+  "/api/capabilities",
+  "/api/auth/register",
+  "/api/auth/login",
+  "/api/auth/logout",
+]);
 
 export function buildApp(config: AppConfig) {
   const logger = createLogger(config.LOG_LEVEL);
@@ -41,7 +63,7 @@ export function buildApp(config: AppConfig) {
     loggerInstance: logger,
     genReqId: (request) => {
       const correlationId = request.headers["x-correlation-id"];
-      return typeof correlationId === "string" && correlationId.length > 0
+      return typeof correlationId === "string" && correlationIdPattern.test(correlationId)
         ? correlationId
         : randomUUID();
     },
@@ -62,8 +84,12 @@ export function buildApp(config: AppConfig) {
     if (!context) throw new Error("Authenticated workspace context is missing");
     return context;
   };
+  const secureCookies = config.NODE_ENV === "production";
+  const sessionMaxAgeSeconds = config.SESSION_TTL_HOURS * 60 * 60;
+  const dummyPasswordHash = hashPassword("not-a-real-user-password");
 
-  app.register(cors, { origin: config.WEB_ORIGIN });
+  app.register(cors, { origin: config.WEB_ORIGIN, credentials: true });
+  app.register(rateLimit, { global: false });
   app.addContentTypeParser(
     ["text/csv", "application/csv"],
     { parseAs: "buffer", bodyLimit: MAX_CATALOG_CSV_BYTES },
@@ -75,16 +101,33 @@ export function buildApp(config: AppConfig) {
     done();
   });
 
-  app.addHook("preHandler", async (request, reply) => {
-    if (!request.url.startsWith("/api/") || request.url === "/api/capabilities") return;
+  app.addHook("onRequest", async (request, reply) => {
+    const suppliedCorrelationId = request.headers["x-correlation-id"];
+    if (
+      suppliedCorrelationId !== undefined &&
+      (typeof suppliedCorrelationId !== "string" ||
+        !correlationIdPattern.test(suppliedCorrelationId))
+    ) {
+      return reply.code(400).send({
+        code: "INVALID_CORRELATION_ID",
+        message: "x-correlation-id 必须为 1 到 64 位字母、数字、下划线或连字符",
+        correlationId: request.id,
+      });
+    }
+
+    const path = request.url.split("?")[0]!;
+    if (!path.startsWith("/api/") || authenticationPublicPaths.has(path)) return;
 
     const authorization = request.headers.authorization;
     const workspaceSelector = request.headers["x-workspace-id"];
-    if (
+    const bearerToken =
       typeof authorization !== "string" ||
       !authorization.startsWith("Bearer ") ||
       authorization.length <= "Bearer ".length
-    ) {
+        ? undefined
+        : authorization.slice("Bearer ".length);
+    const sessionToken = readSessionCookie(request.headers.cookie) ?? bearerToken;
+    if (!sessionToken) {
       return reply.code(401).send({
         code: "AUTHENTICATION_REQUIRED",
         message: "需要有效登录会话",
@@ -99,9 +142,7 @@ export function buildApp(config: AppConfig) {
       });
     }
 
-    const tokenHash = createHash("sha256")
-      .update(authorization.slice("Bearer ".length), "utf8")
-      .digest("hex");
+    const tokenHash = hashOpaqueSecret(sessionToken);
     const result = await authRepository.authenticate(tokenHash, workspaceSelector.trim());
     if (result.kind === "invalid_session") {
       return reply.code(401).send({
@@ -119,6 +160,27 @@ export function buildApp(config: AppConfig) {
     }
     authContexts.set(request, result.context);
   });
+
+  const issueSession = async (userId: string, reply: FastifyReply) => {
+    const token = createOpaqueSecret();
+    const expiresAt = new Date(Date.now() + sessionMaxAgeSeconds * 1000);
+    await authRepository.createSession({
+      userId,
+      tokenHash: hashOpaqueSecret(token),
+      expiresAt,
+    });
+    reply.header("set-cookie", createSessionCookie(token, sessionMaxAgeSeconds, secureCookies));
+    return expiresAt;
+  };
+  const sessionCleanupTimer = setInterval(
+    () => {
+      void authRepository.cleanupExpiredSessions().catch((error) => {
+        app.log.warn({ error }, "Authentication session cleanup failed");
+      });
+    },
+    15 * 60 * 1000,
+  );
+  sessionCleanupTimer.unref();
 
   app.get("/health/live", () => ({
     status: "ok",
@@ -164,6 +226,162 @@ export function buildApp(config: AppConfig) {
       build: { commit: config.BUILD_COMMIT },
       checks,
     };
+  });
+
+  app.post<{ Body: unknown }>(
+    "/api/auth/register",
+    { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const input = registerSchema.safeParse(request.body);
+      if (!input.success) {
+        return reply.code(400).send({
+          code: "INVALID_REGISTRATION",
+          message: "邀请码、登录名、密码或显示名称不符合要求",
+          correlationId: request.id,
+        });
+      }
+
+      const userId = randomUUID();
+      const passwordHash = await hashPassword(input.data.password);
+      const registration = {
+        userId,
+        loginName: input.data.loginName,
+        passwordHash,
+        displayName: input.data.displayName,
+      };
+      try {
+        const isBootstrapInvite =
+          config.BOOTSTRAP_INVITE_CODE !== undefined &&
+          hashOpaqueSecret(input.data.invitationCode) ===
+            hashOpaqueSecret(config.BOOTSTRAP_INVITE_CODE);
+        const result = isBootstrapInvite
+          ? await authRepository.registerBootstrap({
+              ...registration,
+              workspaceId: randomUUID(),
+              workspaceName: config.BOOTSTRAP_WORKSPACE_NAME,
+            })
+          : await authRepository.registerWithInvite({
+              ...registration,
+              codeHash: hashOpaqueSecret(input.data.invitationCode),
+            });
+        if (result.kind !== "registered") {
+          return reply.code(403).send({
+            code: "INVALID_INVITATION",
+            message: "邀请码无效、已使用或已过期",
+            correlationId: request.id,
+          });
+        }
+        const expiresAt = await issueSession(userId, reply);
+        return reply.code(201).send({
+          user: { id: userId, displayName: input.data.displayName },
+          workspaces: [result.workspace],
+          expiresAt: expiresAt.toISOString(),
+        });
+      } catch (error) {
+        const code =
+          typeof error === "object" && error !== null && "code" in error
+            ? (error as { code?: unknown }).code
+            : undefined;
+        if (code === "23505") {
+          return reply.code(409).send({
+            code: "LOGIN_NAME_UNAVAILABLE",
+            message: "该登录名不可用",
+            correlationId: request.id,
+          });
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.post<{ Body: unknown }>(
+    "/api/auth/login",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const input = loginSchema.safeParse(request.body);
+      const credential = input.success
+        ? await authRepository.findCredential(input.data.loginName)
+        : undefined;
+      const passwordMatches = await verifyPassword(
+        input.success ? input.data.password : ["invalid", "password", "placeholder"].join("-"),
+        credential?.passwordHash ?? (await dummyPasswordHash),
+      );
+      const valid = input.success && credential !== undefined && passwordMatches;
+      if (!valid || !credential) {
+        return reply.code(401).send({
+          code: "INVALID_CREDENTIALS",
+          message: "登录名或密码错误",
+          correlationId: request.id,
+        });
+      }
+      const workspacesForUser = await authRepository.listUserWorkspaces(credential.userId);
+      if (workspacesForUser.length === 0) {
+        return reply.code(403).send({
+          code: "NO_ACTIVE_WORKSPACE",
+          message: "账号没有可用 workspace",
+          correlationId: request.id,
+        });
+      }
+      const expiresAt = await issueSession(credential.userId, reply);
+      return {
+        user: { id: credential.userId },
+        workspaces: workspacesForUser,
+        expiresAt: expiresAt.toISOString(),
+      };
+    },
+  );
+
+  app.post("/api/auth/logout", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    const bearerToken =
+      typeof authorization === "string" && authorization.startsWith("Bearer ")
+        ? authorization.slice("Bearer ".length)
+        : undefined;
+    const token = readSessionCookie(request.headers.cookie) ?? bearerToken;
+    if (token) await authRepository.revokeSession(hashOpaqueSecret(token));
+    reply.header("set-cookie", clearSessionCookie(secureCookies));
+    return reply.code(204).send();
+  });
+
+  app.get("/api/auth/session", async (request) => {
+    const context = getAuthContext(request);
+    return {
+      user: { id: context.userId },
+      workspace: {
+        id: context.workspaceId,
+        role: context.role,
+      },
+      workspaces: await authRepository.listUserWorkspaces(context.userId),
+    };
+  });
+
+  app.post<{ Body: unknown }>("/api/auth/invitations", async (request, reply) => {
+    const context = getAuthContext(request);
+    if (!["OWNER", "ADMIN"].includes(context.role)) {
+      return reply.code(403).send({
+        code: "INVITATION_FORBIDDEN",
+        message: "只有 workspace 管理员可以创建邀请码",
+        correlationId: request.id,
+      });
+    }
+    const input = createInvitationSchema.safeParse(request.body);
+    if (!input.success) {
+      return reply.code(400).send({
+        code: "INVALID_INVITATION_REQUEST",
+        message: "邀请码角色或有效期不符合要求",
+        correlationId: request.id,
+      });
+    }
+    const invitationCode = createOpaqueSecret();
+    const expiresAt = new Date(Date.now() + input.data.expiresInHours * 60 * 60 * 1000);
+    const invitation = await authRepository.createInvitation({
+      workspaceId: context.workspaceId,
+      createdByUserId: context.userId,
+      codeHash: hashOpaqueSecret(invitationCode),
+      role: input.data.role,
+      expiresAt,
+    });
+    return reply.code(201).send({ ...invitation, invitationCode });
   });
 
   app.get("/api/capabilities", async () => {
@@ -280,7 +498,15 @@ export function buildApp(config: AppConfig) {
 
   app.get<{ Params: { id: string } }>("/api/imports/catalog/:id", async (request, reply) => {
     const context = getAuthContext(request);
-    const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
+    const resourceId = resourceIdSchema.safeParse(request.params.id);
+    if (!resourceId.success) {
+      return reply.code(400).send({
+        code: "INVALID_RESOURCE_ID",
+        message: "资源 ID 必须是 UUID",
+        correlationId: request.id,
+      });
+    }
+    const found = await catalogRepository.findImport(resourceId.data, context.workspaceId);
     if (!found) {
       return reply.code(404).send({
         code: "IMPORT_NOT_FOUND",
@@ -306,7 +532,15 @@ export function buildApp(config: AppConfig) {
     "/api/imports/catalog/:id/cancel",
     async (request, reply) => {
       const context = getAuthContext(request);
-      const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
+      const resourceId = resourceIdSchema.safeParse(request.params.id);
+      if (!resourceId.success) {
+        return reply.code(400).send({
+          code: "INVALID_RESOURCE_ID",
+          message: "资源 ID 必须是 UUID",
+          correlationId: request.id,
+        });
+      }
+      const found = await catalogRepository.findImport(resourceId.data, context.workspaceId);
       if (!found) {
         return reply.code(404).send({
           code: "IMPORT_NOT_FOUND",
@@ -338,7 +572,15 @@ export function buildApp(config: AppConfig) {
     "/api/imports/catalog/:id/errors.csv",
     async (request, reply) => {
       const context = getAuthContext(request);
-      const found = await catalogRepository.findImport(request.params.id, context.workspaceId);
+      const resourceId = resourceIdSchema.safeParse(request.params.id);
+      if (!resourceId.success) {
+        return reply.code(400).send({
+          code: "INVALID_RESOURCE_ID",
+          message: "资源 ID 必须是 UUID",
+          correlationId: request.id,
+        });
+      }
+      const found = await catalogRepository.findImport(resourceId.data, context.workspaceId);
       if (!found) {
         return reply.code(404).send({ code: "IMPORT_NOT_FOUND", message: "未找到导入任务" });
       }
@@ -454,7 +696,15 @@ export function buildApp(config: AppConfig) {
 
   app.get<{ Params: { id: string } }>("/api/jobs/:id", async (request, reply) => {
     const context = getAuthContext(request);
-    const job = await repository.find(request.params.id, context.workspaceId);
+    const resourceId = resourceIdSchema.safeParse(request.params.id);
+    if (!resourceId.success) {
+      return reply.code(400).send({
+        code: "INVALID_RESOURCE_ID",
+        message: "资源 ID 必须是 UUID",
+        correlationId: request.id,
+      });
+    }
+    const job = await repository.find(resourceId.data, context.workspaceId);
     if (!job) {
       return reply.code(404).send({
         code: "JOB_NOT_FOUND",
@@ -462,12 +712,38 @@ export function buildApp(config: AppConfig) {
         correlationId: request.id,
       });
     }
-    return job;
+    return {
+      id: job.id,
+      type: job.type,
+      status: job.status,
+      totalItems: job.totalItems,
+      processedItems: job.processedItems,
+      currentStep: job.currentStep,
+      cancellationRequestedAt: job.cancellationRequestedAt,
+      createdAt: job.createdAt,
+      updatedAt: job.updatedAt,
+      lastCheckpoint: job.lastCheckpoint
+        ? {
+            sequence: job.lastCheckpoint.sequence,
+            step: job.lastCheckpoint.step,
+            cursor: job.lastCheckpoint.cursor,
+            createdAt: job.lastCheckpoint.createdAt,
+          }
+        : null,
+    };
   });
 
   app.post<{ Params: { id: string } }>("/api/jobs/:id/cancel", async (request, reply) => {
     const context = getAuthContext(request);
-    const result = await repository.requestCancellation(request.params.id, {
+    const resourceId = resourceIdSchema.safeParse(request.params.id);
+    if (!resourceId.success) {
+      return reply.code(400).send({
+        code: "INVALID_RESOURCE_ID",
+        message: "资源 ID 必须是 UUID",
+        correlationId: request.id,
+      });
+    }
+    const result = await repository.requestCancellation(resourceId.data, {
       workspaceId: context.workspaceId,
       actorId: context.userId,
       correlationId: request.id,
@@ -526,6 +802,7 @@ export function buildApp(config: AppConfig) {
   });
 
   app.addHook("onClose", async () => {
+    clearInterval(sessionCleanupTimer);
     await queue.close();
     await catalogQueue.close();
     await connection.quit();

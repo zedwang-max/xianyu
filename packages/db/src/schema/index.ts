@@ -55,13 +55,19 @@ export const importBatchStatusEnum = pgEnum("import_batch_status", [
 ]);
 export const contentRuleSeverityEnum = pgEnum("content_rule_severity", ["WARN", "BLOCK"]);
 
-export const users = pgTable("users", {
-  id: text("id").primaryKey(),
-  displayName: text("display_name").notNull(),
-  disabledAt: timestamp("disabled_at", { withTimezone: true }),
-  createdAt,
-  updatedAt,
-});
+export const users = pgTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    loginName: text("login_name"),
+    passwordHash: text("password_hash"),
+    displayName: text("display_name").notNull(),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [uniqueIndex("users_login_name_unique").on(table.loginName)],
+);
 
 export const workspaces = pgTable("workspaces", {
   id: text("id").primaryKey(),
@@ -108,6 +114,32 @@ export const authSessions = pgTable(
   (table) => [
     uniqueIndex("auth_session_token_hash_unique").on(table.tokenHash),
     index("auth_session_user_expiry_idx").on(table.userId, table.expiresAt),
+  ],
+);
+
+export const registrationInvites = pgTable(
+  "registration_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    role: text("role").notNull().default("MEMBER"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    usedByUserId: text("used_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("registration_invite_code_hash_unique").on(table.codeHash),
+    index("registration_invite_workspace_expiry_idx").on(table.workspaceId, table.expiresAt),
   ],
 );
 

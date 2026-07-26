@@ -2,6 +2,20 @@ import { expect, test } from "@playwright/test";
 
 test("uploads a CSV and displays progress, counts, cancellation, and errors", async ({ page }) => {
   let status = "RUNNING";
+  await page.addInitScript(() => {
+    window.localStorage.setItem("xianyu.workspaceId", "local-workspace");
+  });
+  await page.route("**/api/auth/session", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user: { id: "mock-user" },
+        workspace: { id: "local-workspace", role: "OWNER" },
+        workspaces: [{ id: "local-workspace", name: "Mock workspace", role: "OWNER" }],
+      }),
+    });
+  });
   await page.route("**/api/imports/catalog", async (route) => {
     await route.fulfill({
       status: 202,

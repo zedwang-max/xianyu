@@ -1,5 +1,31 @@
 import { z } from "zod";
 
+export const resourceIdSchema = z.string().uuid();
+export const loginNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_.-]{3,64}$/);
+export const passwordSchema = z.string().min(12).max(128);
+export const invitationCodeSchema = z.string().min(16).max(200);
+
+export const registerSchema = z.object({
+  invitationCode: invitationCodeSchema,
+  loginName: loginNameSchema,
+  password: passwordSchema,
+  displayName: z.string().trim().min(1).max(100),
+});
+
+export const loginSchema = z.object({
+  loginName: loginNameSchema,
+  password: passwordSchema,
+});
+
+export const createInvitationSchema = z.object({
+  role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
+  expiresInHours: z.number().int().min(1).max(168).default(24),
+});
+
 export const healthResponseSchema = z.object({
   status: z.enum(["ok", "degraded", "error"]),
   service: z.string(),

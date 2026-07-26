@@ -27,6 +27,62 @@ button:disabled {
   opacity: 0.5;
 }
 
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: linear-gradient(135deg, rgb(237 241 235 / 92%), rgb(214 240 220 / 82%)), #edf1eb;
+}
+.login-card {
+  width: min(520px, 100%);
+  padding: 42px;
+  border: 1px solid #8fa092;
+  background: #f8faf6;
+  box-shadow: 12px 12px 0 #bac8bc;
+}
+.login-card h1 {
+  margin-top: 22px;
+  font-size: clamp(38px, 7vw, 64px);
+}
+.login-card > p:not(.eyebrow, .error) {
+  color: #536058;
+  line-height: 1.7;
+}
+.login-card form {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+}
+.login-card label {
+  display: grid;
+  gap: 7px;
+  color: #536058;
+  font-size: 13px;
+  font-weight: 700;
+}
+.login-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #aeb9af;
+  background: #fff;
+  color: #18211b;
+}
+.auth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  grid-column: 1 / -1;
+  padding-top: 20px;
+  border-top: 1px solid #d4dbd4;
+  color: #536058;
+}
+.auth-bar .secondary {
+  color: #18211b;
+  border-color: #718077;
+}
+
 .shell {
   width: min(1160px, calc(100% - 40px));
   margin: 0 auto;
