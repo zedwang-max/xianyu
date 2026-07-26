@@ -1,6 +1,7 @@
 id: CODEX-08
 title: Make local content-risk review a seeded, normalized product feature
 approved-by: user-directive-CODEX-08-roadmap
+amendment-approved-by: user-directive-2026-07-26-codex08-finish
 goal: >-
   Ship a source-labelled built-in review dictionary, simplified/traditional and
   homophone matching, safe English boundaries, and an enforced active-rule
@@ -29,6 +30,7 @@ scope:
     - packages/db/src/content-risk-repository.ts
     - packages/db/src/schema/index.ts
     - packages/db/migrations/0005_seeded_content_risk.sql
+    - packages/db/migrations/0006_virtual_goods_risk_rules.sql
     - packages/db/migrations/meta/_journal.json
     - apps/api/package.json
     - apps/api/src/app.ts
@@ -38,6 +40,7 @@ scope:
     - tests/integration/content-risk-detection.test.ts
     - tests/integration/auth-session-lifecycle.test.ts
     - tests/e2e/content-risk-detection.spec.ts
+    - infra/docker/api.Dockerfile
     - pnpm-lock.yaml
   forbidden_paths:
     - packages/platform/**
@@ -47,7 +50,11 @@ scope:
     - packages/queue/**
     - packages/db/src/catalog-repository.ts
     - packages/domain/src/catalog/**
-    - infra/**
+    - infra/docker/worker.Dockerfile
+    - infra/docker/web.Dockerfile
+    - infra/docker/web.nginx.conf
+    - infra/docker-compose.yml
+    - infra/scripts/**
     - .github/workflows/**
 non_goals:
   - A legal determination, automatic takedown, or guarantee of platform acceptance
@@ -70,6 +77,8 @@ acceptance_criteria:
   - English rules match whole words and do not trigger inside a longer English token
   - Creating an enabled rule at the workspace limit returns a conflict without inserting a row
   - Source metadata and a repeatable dictionary update process live in the repository
+  - Existing and newly bootstrapped workspaces receive the virtual-goods risk rules
+  - The API production image includes every workspace package required by its build
   - Real PostgreSQL integration and Playwright risk-review flows pass
 required_commands:
   - corepack pnpm format:check
@@ -94,6 +103,6 @@ compliance_considerations:
   - Platform capabilities remain DENIED
   - Sources do not grant or imply a Xianyu API permission
 rollback_plan: >-
-  Revert CODEX-08 commits and additive migration 0005 before relying on seeded
-  rule metadata. Existing user-created rules and scan aggregates remain valid;
-  no platform state is changed.
+  Revert CODEX-08 commits and additive migrations 0005 and 0006 before relying
+  on seeded rule metadata. Existing user-created rules and scan aggregates
+  remain valid; no platform state is changed.
