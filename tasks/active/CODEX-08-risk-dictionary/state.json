@@ -1,0 +1,13 @@
+{
+  "taskId": "CODEX-08",
+  "status": "in_progress",
+  "phase": "contract_approved",
+  "updatedAt": "2026-07-26T13:03:00.000Z",
+  "completed": [
+    "Merged and archived CODEX-07 with all five main CI jobs green",
+    "Created branch agent/CODEX-08-risk-dictionary and its independent worktree from 46098d094bdc615d9465f8fe61db3df5302e74c8",
+    "Committed the approved CODEX-08 task contract independently as d4e7f35f633f8f8edd1fe679b7aa442295fecde8"
+  ],
+  "next": "Add scanner fixtures for English boundaries, simplified/traditional equivalence, and homophone matching before implementation.",
+  "blockers": []
+}
