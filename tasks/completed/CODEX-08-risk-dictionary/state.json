@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-08",
-  "status": "in_progress",
-  "phase": "finish_locally_verified",
-  "updatedAt": "2026-07-26T14:24:00.000Z",
+  "status": "completed",
+  "phase": "merged_and_archived",
+  "updatedAt": "2026-07-26T14:31:00.000Z",
   "completed": [
     "Merged and archived CODEX-07 with all five main CI jobs green",
     "Created branch agent/CODEX-08-risk-dictionary and its independent worktree from 46098d094bdc615d9465f8fe61db3df5302e74c8",
@@ -20,8 +20,11 @@
     "Committed the Docker image fix, 18 virtual-goods rules, additive migration 0006, documentation, and tests as 7a8bc8fe45a0760eca1408c5e04fa8969c365f13",
     "Applied migration 0006 to the development database and the retained empty verification database",
     "Verified existing-workspace migration and new-workspace bootstrap paths both produce 37 enabled built-in rules",
-    "Passed 67 tests, 27 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests"
+    "Passed 67 tests, 27 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests",
+    "Passed all five pull request jobs in Actions run 30206022476, including Docker Compose build and Playwright",
+    "Merged pull request 9 to main as 4eac838646ffef7ff849f7dff849d64a51a2c364",
+    "Archived the task contract under tasks/completed/CODEX-08-risk-dictionary"
   ],
-  "next": "Push the verified commits, require all five pull request jobs to pass, merge pull request 9, then archive the task on main.",
+  "next": "Start any further product work under a separately approved task contract.",
   "blockers": []
 }

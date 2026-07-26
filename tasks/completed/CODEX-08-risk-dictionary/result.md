@@ -1,6 +1,6 @@
 # CODEX-08 Result
 
-Status: finish implementation locally verified; remote CI rerun pending.
+Status: completed, merged, and archived.
 
 Implementation commit:
 `028c963248a54f735cb9583c311cd9b5f820b81a`.
@@ -86,6 +86,12 @@ root test imported the database package's transitive Drizzle migrator. The test
 was corrected to execute repository migration SQL in journal order without
 expanding dependencies; the focused rerun passed 6/6.
 
+Pull request 9 head `66ba33f91fa859e32bfca8525439e8495dd7d0be`
+passed all five jobs in Actions run `30206022476`: migration, Ubuntu static,
+Windows static, integration including Docker Compose build, and Playwright.
+The pull request was marked ready and merged to main as
+`4eac838646ffef7ff849f7dff849d64a51a2c364`.
+
 ## Recovery
 
 - Base: `46098d094bdc615d9465f8fe61db3df5302e74c8`
@@ -96,6 +102,8 @@ expanding dependencies; the focused rerun passed 6/6.
 - Finish implementation: `7a8bc8fe45a0760eca1408c5e04fa8969c365f13`
 - Pull request: `https://github.com/zedwang-max/xianyu/pull/9`
 - Failed Actions run: `30203951402`
+- Successful Actions run: `30206022476`
+- Merge commit: `4eac838646ffef7ff849f7dff849d64a51a2c364`
 - Branch: `agent/CODEX-08-risk-dictionary`
 - Worktree: `D:\productivity\xianyu-worktrees\CODEX-08-risk-dictionary`
 
