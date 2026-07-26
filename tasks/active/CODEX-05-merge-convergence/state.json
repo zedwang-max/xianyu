@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-05",
   "status": "completed",
-  "phase": "remote_ci_passed_ready_to_merge",
-  "updatedAt": "2026-07-26T08:18:00.000Z",
+  "phase": "merged_and_ready_to_archive",
+  "updatedAt": "2026-07-26T08:29:00.000Z",
   "completed": [
     "Merged CODEX-02 pull request 2 after three CI gates passed",
     "Merged CODEX-03 pull request 1 after five CI gates passed",
@@ -18,8 +18,11 @@
     "Passed format, lint, build, typecheck, architecture, compliance, secrets, governance, and git diff checks",
     "Observed the first remote governance run reject four XY commit hashes that existed only on local branches",
     "Published the three retained XY recovery branches so every documented long hash resolves remotely",
-    "Reran GitHub Actions run 30194116104 and passed migration, integration, Playwright, Ubuntu static, and Windows static"
+    "Reran GitHub Actions run 30194116104 and passed migration, integration, Playwright, Ubuntu static, and Windows static",
+    "Passed all five final-head gates in GitHub Actions run 30194389742",
+    "Merged pull request 4 as 87d7a5bf1a7143e05e18b07f9deb0f8ee79a8799",
+    "Passed all five main push gates in GitHub Actions run 30194549812"
   ],
-  "next": "Merge pull request 4 after the final evidence-only head passes the same CI gates.",
+  "next": "Archive this completed task record, then begin CODEX-06 in a new worktree.",
   "blockers": []
 }

@@ -1,7 +1,7 @@
 # CODEX-05 Result
 
-Status: complete; pull request 4 has passed all remote gates and is ready to
-merge.
+Status: complete; pull request 4 was merged and the resulting `main` commit
+passed every remote gate.
 
 ## Delivered
 
@@ -56,9 +56,17 @@ were successful:
 No platform capability, schema, application behavior, or production data was
 changed by the recovery-branch publication.
 
+The evidence-only head `fdbf33440c10b38165f833d2960470448ffeb9d4`
+passed all five jobs in run `30194389742`. Pull request 4 was then merged as
+`87d7a5bf1a7143e05e18b07f9deb0f8ee79a8799`. The resulting `main` push run
+`30194549812` also passed all five jobs, including empty-database migration,
+required integration, Compose build, and four Playwright tests.
+
 ## Recovery
 
 - Integrated base: `e429a2821e8f0c40d0420d38bf668ee6d81a2c98`
 - Governance implementation: `e11e9dc`
 - Completed-record archive: `4143dcf`
+- Final evidence head: `fdbf33440c10b38165f833d2960470448ffeb9d4`
+- Main merge: `87d7a5bf1a7143e05e18b07f9deb0f8ee79a8799`
 - XY recovery branches remain under `agent/XY-*`.
