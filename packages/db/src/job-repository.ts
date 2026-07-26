@@ -1,7 +1,13 @@
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { JobStatus } from "@xianyu/domain";
 import type { Database } from "./client.js";
-import { auditEvents, jobCheckpoints, jobRuns, workerHeartbeats } from "./schema/index.js";
+import {
+  auditEvents,
+  importBatches,
+  jobCheckpoints,
+  jobRuns,
+  workerHeartbeats,
+} from "./schema/index.js";
 
 interface TransitionContext {
   workspaceId: string;
@@ -70,6 +76,17 @@ export class JobRunRepository {
         )
         .returning();
       if (updated) {
+        if (updated.status === "CANCELLED") {
+          await tx
+            .update(importBatches)
+            .set({ status: "CANCELLED", updatedAt: now })
+            .where(
+              and(
+                eq(importBatches.jobRunId, jobRunId),
+                eq(importBatches.workspaceId, context.workspaceId),
+              ),
+            );
+        }
         await tx.insert(auditEvents).values({
           workspaceId: context.workspaceId,
           actorId: context.actorId,
@@ -115,7 +132,11 @@ export class JobRunRepository {
       const [job] = await tx
         .update(jobRuns)
         .set({
-          status: "RUNNING",
+          status: sql<JobStatus>`case
+            when ${jobRuns.status} = 'CANCELLATION_REQUESTED'::job_status
+              then 'CANCELLATION_REQUESTED'::job_status
+            else 'RUNNING'::job_status
+          end`,
           leaseOwner: input.workerId,
           leaseExpiresAt: new Date(now.getTime() + input.leaseMs),
           heartbeatAt: now,
@@ -129,7 +150,7 @@ export class JobRunRepository {
             or(
               eq(jobRuns.status, "PENDING"),
               and(
-                eq(jobRuns.status, "RUNNING"),
+                inArray(jobRuns.status, ["RUNNING", "CANCELLATION_REQUESTED"]),
                 or(isNull(jobRuns.leaseExpiresAt), lte(jobRuns.leaseExpiresAt, now)),
               ),
             ),
@@ -258,6 +279,27 @@ export class JobRunRepository {
       });
       return job;
     });
+  }
+
+  async listExpiredLeaseJobs(now = new Date(), limit = 100) {
+    const boundedLimit = Math.max(1, Math.min(limit, 500));
+    return this.db
+      .select({
+        id: jobRuns.id,
+        workspaceId: jobRuns.workspaceId,
+        type: jobRuns.type,
+        status: jobRuns.status,
+        fencingToken: jobRuns.fencingToken,
+      })
+      .from(jobRuns)
+      .where(
+        and(
+          inArray(jobRuns.status, ["RUNNING", "CANCELLATION_REQUESTED"]),
+          lte(jobRuns.leaseExpiresAt, now),
+        ),
+      )
+      .orderBy(jobRuns.leaseExpiresAt)
+      .limit(boundedLimit);
   }
 
   async upsertWorkerHeartbeat(

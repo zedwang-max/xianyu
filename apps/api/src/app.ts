@@ -26,7 +26,12 @@ import {
 } from "@xianyu/domain";
 import { createLogger } from "@xianyu/observability";
 import { PlatformAdapterRegistry } from "@xianyu/platform";
-import { DEMO_JOB_QUEUE, createCatalogImportQueue, createDemoJobQueue } from "@xianyu/queue";
+import {
+  DEMO_JOB_QUEUE,
+  createCatalogImportQueue,
+  createDemoJobQueue,
+  createJobOptions,
+} from "@xianyu/queue";
 import type { AppConfig } from "@xianyu/config";
 import type { AuthenticatedWorkspaceContext } from "@xianyu/db";
 
@@ -200,13 +205,7 @@ export function buildApp(config: AppConfig) {
     await queue.add(
       "process-demo-items",
       { jobRunId: run.id, workspaceId: context.workspaceId },
-      {
-        jobId: run.id,
-        attempts: 5,
-        backoff: { type: "exponential", delay: 1000 },
-        removeOnComplete: 100,
-        removeOnFail: 100,
-      },
+      createJobOptions(run.id),
     );
     return reply.code(202).send({ jobRunId: run.id, status: run.status });
   });
@@ -262,13 +261,7 @@ export function buildApp(config: AppConfig) {
     await catalogQueue.add(
       "process-catalog-csv",
       { jobRunId: created.batch.jobRunId, workspaceId: context.workspaceId },
-      {
-        jobId: created.batch.jobRunId,
-        attempts: 5,
-        backoff: { type: "exponential", delay: 1000 },
-        removeOnComplete: 100,
-        removeOnFail: 100,
-      },
+      createJobOptions(created.batch.jobRunId),
     );
     return reply.code(created.duplicate ? 200 : 202).send({
       id: created.batch.id,
