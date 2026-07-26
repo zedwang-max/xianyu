@@ -1,13 +1,18 @@
 {
   "taskId": "CODEX-07",
-  "status": "in_progress",
-  "phase": "contract_approved",
-  "updatedAt": "2026-07-26T11:08:00.000Z",
+  "status": "ready_for_review",
+  "phase": "locally_verified",
+  "updatedAt": "2026-07-26T11:21:15.875Z",
   "completed": [
     "Verified CODEX-06 implementation and archive pull requests passed all five CI jobs",
     "Created branch agent/CODEX-07-minimal-auth and its independent worktree from 2bd0d192c65f03f9287e1aac4119a1be1f2b8567",
-    "Committed the approved CODEX-07 task contract independently as 0a240af26a11324b8463c7efc884bc277af23ba2"
+    "Committed the approved CODEX-07 task contract independently as 0a240af26a11324b8463c7efc884bc277af23ba2",
+    "Approved the migration journal and retained mock browser fixtures in independent task contract commits f320a4304f1eae23254dd3e8f895a217c44a46fe and 7e001b69e14bee9f871d83acd2aa28a6f40cc17e",
+    "Committed the invitation-only authentication implementation as 248c2d2d63c941a8afae46dc549f01e3f596cf6c",
+    "Migrated the existing database and a new empty PostgreSQL database through 0004",
+    "Verified bootstrap registration, invitation replay protection, session issue/revoke/cleanup, tenant authorization, request hardening, and the Web login state",
+    "Passed 59 tests, 23 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests"
   ],
-  "next": "Add failing authentication lifecycle tests, then implement the additive credential and invitation migration.",
+  "next": "Push the branch, open the CODEX-07 pull request, and require all CI jobs before merge and archive.",
   "blockers": []
 }
