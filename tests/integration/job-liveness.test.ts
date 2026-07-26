@@ -196,7 +196,7 @@ describe("JobRun liveness fault injection", () => {
       ],
       { stdio: ["ignore", "pipe", "ignore"] },
     );
-    await once(killedWorker.stdout!, "data");
+    await once(killedWorker.stdout, "data");
     const killedWorkerId = `fault-child-${killedWorker.pid}`;
     const killedClaim = await repository.acquireLease({
       jobRunId: job.id,
