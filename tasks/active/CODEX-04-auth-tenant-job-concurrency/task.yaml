@@ -1,0 +1,103 @@
+id: CODEX-04
+title: Authenticate workspaces and fence concurrent JobRun writers
+goal: >-
+  Replace spoofable workspace headers with a server-authenticated actor and
+  membership-authorized workspace context, enforce tenant boundaries in
+  repositories and constraints, and make JobRun lease, checkpoint, terminal,
+  and cancellation transitions atomic and fenced.
+business_context: >-
+  CODEX-03 proved the runtime and CI gates. The first delivery iteration now
+  needs trustworthy tenant identity and monotonic background-job state before
+  outbox, privacy, fulfillment, or approval features can safely build on it.
+dependencies:
+  - CODEX-03 implementation checkpoint a3790e61211486866d24a5005aacc864a8dfc6d1
+  - CODEX-03 local evidence cbc0a3759dc34329b6a526c59ac3f2611a97d13a
+  - CODEX-03 remote evidence commit 1eccde0
+  - GitHub Actions run 30188189544
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-04-auth-tenant-job-concurrency/**
+    - packages/domain/src/auth/**
+    - packages/domain/src/jobs/job-run.ts
+    - packages/domain/src/jobs/job-run.test.ts
+    - packages/domain/src/index.ts
+    - packages/db/src/schema/index.ts
+    - packages/db/migrations/0003_auth_tenant_job_concurrency.sql
+    - packages/db/migrations/meta/_journal.json
+    - packages/db/src/auth-repository.ts
+    - packages/db/src/audit-repository.ts
+    - packages/db/src/job-repository.ts
+    - packages/db/src/catalog-repository.ts
+    - packages/db/src/content-risk-repository.ts
+    - packages/db/src/index.ts
+    - apps/api/src/app.ts
+    - apps/api/src/server.ts
+    - apps/worker/src/main.ts
+    - apps/web/src/**
+    - tests/integration/**
+    - tests/e2e/**
+    - tests/contract/**
+    - playwright.config.ts
+    - .github/workflows/ci.yml
+  forbidden_paths:
+    - packages/platform/**
+    - packages/ai/**
+    - packages/application/src/orchestration/platform-action-orchestrator.ts
+    - packages/db/migrations/0000_foundation.sql
+    - packages/db/migrations/0001_catalog_csv_import.sql
+    - packages/db/migrations/0002_content_risk_detection.sql
+    - pnpm-lock.yaml
+    - infra/docker-compose.yml
+non_goals:
+  - Outbox, chunk idempotency, dead-letter handling, or CSV TTL
+  - Platform adapters, platform scopes, automated Xianyu interaction, or RPA
+  - Fulfillment, approval UI, payment evidence, or inventory reservation
+  - Production identity-provider integration or account-management UI
+constraints:
+  - This task exclusively owns shared schema and migration changes while active
+  - No raw bearer token is stored; sessions use a SHA-256 token hash
+  - A request workspace selector is never trusted until membership is verified
+  - Repository reads and writes for tenant resources require trusted workspaceId
+  - Job claims use atomic compare-and-set and increment a fencing token
+  - Renew, checkpoint, finish, and fail verify owner, token, live lease, and source state
+  - Cancellation and terminal transitions are conditional and monotonic
+  - Rejected transitions and accepted transitions are audited
+  - Migration must preserve existing synthetic/local rows and fail safely
+acceptance_criteria:
+  - Missing or invalid authentication returns 401
+  - A valid actor without workspace membership returns 403
+  - Spoofing x-workspace-id cannot access another workspace
+  - Critical repository operations include trusted workspaceId
+  - Necessary workspace foreign keys and composite tenant constraints exist
+  - Two concurrent workers yield exactly one successful claim
+  - Lease takeover increments the fencing token
+  - An old owner or token cannot checkpoint, finish, fail, or renew
+  - Cancellation cannot move a terminal job backward
+  - Cancel/finish races yield one legal terminal result
+  - Real PostgreSQL tests cover tenant denial and all required races
+  - Existing unit, integration, contract, and Playwright suites remain green
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration:required
+  - corepack pnpm test:contract
+  - corepack pnpm test:e2e
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - git diff --check
+security_considerations:
+  - Use only synthetic credentials in tests and local fixtures
+  - Never log Authorization values or session token hashes
+  - Audit records contain actor, workspace, transition, result, and reason only
+  - Cross-workspace not-found behavior must not reveal resource existence
+compliance_considerations:
+  - Platform capabilities remain DENIED
+  - No Xianyu endpoint, Cookie, verification code, private protocol, or browser automation
+rollback_plan: >-
+  Revert only CODEX-04 commits. The additive authentication and fencing migration
+  must include explicit down/recovery notes, but no automatic destructive rollback
+  is run against a database containing post-migration writes.

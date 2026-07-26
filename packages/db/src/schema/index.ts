@@ -1,10 +1,12 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -53,20 +55,67 @@ export const importBatchStatusEnum = pgEnum("import_batch_status", [
 ]);
 export const contentRuleSeverityEnum = pgEnum("content_rule_severity", ["WARN", "BLOCK"]);
 
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  displayName: text("display_name").notNull(),
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  createdAt,
+  updatedAt,
+});
+
 export const workspaces = pgTable("workspaces", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey(),
   name: text("name").notNull(),
-  ownerUserId: text("owner_user_id").notNull(),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => users.id),
   status: workspaceStatusEnum("status").notNull().default("ACTIVE"),
   createdAt,
   updatedAt,
 });
 
+export const workspaceMemberships = pgTable(
+  "workspace_memberships",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    createdAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.userId] }),
+    index("workspace_membership_user_idx").on(table.userId, table.workspaceId),
+  ],
+);
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    uniqueIndex("auth_session_token_hash_unique").on(table.tokenHash),
+    index("auth_session_user_expiry_idx").on(table.userId, table.expiresAt),
+  ],
+);
+
 export const auditEvents = pgTable(
   "audit_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: uuid("workspace_id")
+    workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspaces.id),
     actorId: text("actor_id").notNull(),
@@ -90,7 +139,9 @@ export const jobRuns = pgTable(
   "job_runs",
   {
     id: uuid("id").primaryKey(),
-    workspaceId: text("workspace_id").notNull(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     type: text("type").notNull(),
     status: jobStatusEnum("status").notNull().default("PENDING"),
     totalItems: integer("total_items").notNull(),
@@ -100,20 +151,25 @@ export const jobRuns = pgTable(
     leaseOwner: text("lease_owner"),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+    fencingToken: integer("fencing_token").notNull().default(0),
     errorMessage: text("error_message"),
     createdAt,
     updatedAt,
   },
-  (table) => [index("job_workspace_status_idx").on(table.workspaceId, table.status)],
+  (table) => [
+    uniqueIndex("job_workspace_id_unique").on(table.workspaceId, table.id),
+    index("job_workspace_status_idx").on(table.workspaceId, table.status),
+  ],
 );
 
 export const jobCheckpoints = pgTable(
   "job_checkpoints",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    jobRunId: uuid("job_run_id")
+    jobRunId: uuid("job_run_id").notNull(),
+    workspaceId: text("workspace_id")
       .notNull()
-      .references(() => jobRuns.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id),
     sequence: integer("sequence").notNull(),
     step: text("step").notNull(),
     cursor: integer("cursor").notNull(),
@@ -121,6 +177,11 @@ export const jobCheckpoints = pgTable(
     createdAt,
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceId, table.jobRunId],
+      foreignColumns: [jobRuns.workspaceId, jobRuns.id],
+      name: "job_checkpoint_workspace_job_fk",
+    }).onDelete("cascade"),
     uniqueIndex("job_checkpoint_sequence_unique").on(table.jobRunId, table.sequence),
     index("job_checkpoint_latest_idx").on(table.jobRunId, table.sequence),
   ],
@@ -130,7 +191,9 @@ export const platformActions = pgTable(
   "platform_actions",
   {
     id: uuid("id").primaryKey(),
-    workspaceId: text("workspace_id").notNull(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     connectionId: text("connection_id"),
     adapterId: text("adapter_id").notNull().default("unavailable"),
     actionType: text("action_type").notNull(),
@@ -181,7 +244,9 @@ export const products = pgTable(
   "products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: text("workspace_id").notNull(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     sourceSku: text("source_sku").notNull(),
     title: text("title").notNull(),
     description: text("description"),
@@ -189,6 +254,7 @@ export const products = pgTable(
     updatedAt,
   },
   (table) => [
+    uniqueIndex("product_workspace_id_unique").on(table.workspaceId, table.id),
     uniqueIndex("product_workspace_sku_unique").on(table.workspaceId, table.sourceSku),
     index("product_workspace_idx").on(table.workspaceId),
   ],
@@ -198,10 +264,10 @@ export const productVariants = pgTable(
   "product_variants",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: text("workspace_id").notNull(),
-    productId: uuid("product_id")
+    workspaceId: text("workspace_id")
       .notNull()
-      .references(() => products.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id),
+    productId: uuid("product_id").notNull(),
     sourceSku: text("source_sku").notNull(),
     name: text("name").notNull(),
     priceCents: integer("price_cents").notNull(),
@@ -211,6 +277,11 @@ export const productVariants = pgTable(
     updatedAt,
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceId, table.productId],
+      foreignColumns: [products.workspaceId, products.id],
+      name: "variant_workspace_product_fk",
+    }).onDelete("cascade"),
     uniqueIndex("variant_workspace_sku_unique").on(table.workspaceId, table.sourceSku),
     index("variant_workspace_product_idx").on(table.workspaceId, table.productId),
   ],
@@ -220,11 +291,10 @@ export const importBatches = pgTable(
   "import_batches",
   {
     id: uuid("id").primaryKey(),
-    jobRunId: uuid("job_run_id")
+    jobRunId: uuid("job_run_id").notNull().unique(),
+    workspaceId: text("workspace_id")
       .notNull()
-      .unique()
-      .references(() => jobRuns.id, { onDelete: "cascade" }),
-    workspaceId: text("workspace_id").notNull(),
+      .references(() => workspaces.id),
     filename: text("filename").notNull(),
     fileHash: text("file_hash").notNull(),
     sourceContent: text("source_content").notNull(),
@@ -239,6 +309,11 @@ export const importBatches = pgTable(
     updatedAt,
   },
   (table) => [
+    foreignKey({
+      columns: [table.workspaceId, table.jobRunId],
+      foreignColumns: [jobRuns.workspaceId, jobRuns.id],
+      name: "import_batch_workspace_job_fk",
+    }).onDelete("cascade"),
     uniqueIndex("import_batch_workspace_hash_unique").on(table.workspaceId, table.fileHash),
     index("import_batch_workspace_created_idx").on(table.workspaceId, table.createdAt),
   ],
@@ -248,7 +323,9 @@ export const contentRules = pgTable(
   "content_rules",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: text("workspace_id").notNull(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     term: text("term").notNull(),
     normalizedTerm: text("normalized_term").notNull(),
     severity: contentRuleSeverityEnum("severity").notNull(),
@@ -268,7 +345,9 @@ export const contentScans = pgTable(
   "content_scans",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: text("workspace_id").notNull(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     contentHash: text("content_hash").notNull(),
     characterCount: integer("character_count").notNull(),
     blockCount: integer("block_count").notNull(),

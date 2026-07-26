@@ -33,6 +33,7 @@ export interface JobRun {
   leaseOwner?: string;
   leaseExpiresAt?: Date;
   heartbeatAt?: Date;
+  fencingToken: number;
   lastCheckpoint?: JobCheckpoint;
   createdAt: Date;
   updatedAt: Date;
@@ -52,6 +53,7 @@ export function createJobRun(input: {
     totalItems: input.totalItems,
     processedItems: 0,
     currentStep: "INITIALIZE",
+    fencingToken: 0,
     createdAt: now,
     updatedAt: now,
   };

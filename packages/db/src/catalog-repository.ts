@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import type { CatalogImportEntry } from "@xianyu/domain";
 import type { Database } from "./client.js";
 import {
   importBatches,
+  auditEvents,
   jobCheckpoints,
   jobRuns,
   productVariants,
@@ -63,17 +64,17 @@ export class CatalogRepository {
     const [job] = await this.db
       .select()
       .from(jobRuns)
-      .where(eq(jobRuns.id, batch.jobRunId))
+      .where(and(eq(jobRuns.id, batch.jobRunId), eq(jobRuns.workspaceId, workspaceId)))
       .limit(1);
     if (!job) return undefined;
     return { batch, job };
   }
 
-  async findImportByJobRun(jobRunId: string) {
+  async findImportByJobRun(jobRunId: string, workspaceId: string) {
     const [batch] = await this.db
       .select()
       .from(importBatches)
-      .where(eq(importBatches.jobRunId, jobRunId))
+      .where(and(eq(importBatches.jobRunId, jobRunId), eq(importBatches.workspaceId, workspaceId)))
       .limit(1);
     return batch;
   }
@@ -83,6 +84,9 @@ export class CatalogRepository {
     jobRunId: string;
     workspaceId: string;
     workerId: string;
+    fencingToken: number;
+    actorId: string;
+    correlationId: string;
     leaseMs: number;
     sequence: number;
     cursor: number;
@@ -92,7 +96,38 @@ export class CatalogRepository {
     const successCount = input.entries.filter((entry) => entry.valid).length;
     const failureCount = input.entries.length - successCount;
     const now = new Date();
-    await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
+      const [leasedJob] = await tx
+        .select({ id: jobRuns.id })
+        .from(jobRuns)
+        .where(
+          and(
+            eq(jobRuns.id, input.jobRunId),
+            eq(jobRuns.workspaceId, input.workspaceId),
+            eq(jobRuns.status, "RUNNING"),
+            eq(jobRuns.leaseOwner, input.workerId),
+            eq(jobRuns.fencingToken, input.fencingToken),
+            gt(jobRuns.leaseExpiresAt, now),
+          ),
+        )
+        .for("update")
+        .limit(1);
+      if (!leasedJob) {
+        await tx.insert(auditEvents).values({
+          workspaceId: input.workspaceId,
+          actorId: input.actorId,
+          correlationId: input.correlationId,
+          action: "catalog.chunk.write",
+          entityType: "JobRun",
+          entityId: input.jobRunId,
+          result: "DENIED",
+          metadata: {
+            reason: "stale_owner_token_or_lease",
+            fencingToken: input.fencingToken,
+          },
+        });
+        return false;
+      }
       const [batch] = await tx
         .select()
         .from(importBatches)
@@ -165,6 +200,7 @@ export class CatalogRepository {
         .insert(jobCheckpoints)
         .values({
           jobRunId: input.jobRunId,
+          workspaceId: input.workspaceId,
           sequence: input.sequence,
           step: "PROCESS_ROWS",
           cursor: input.cursor,
@@ -181,32 +217,93 @@ export class CatalogRepository {
           heartbeatAt: now,
           updatedAt: now,
         })
-        .where(and(eq(jobRuns.id, input.jobRunId), eq(jobRuns.leaseOwner, input.workerId)));
+        .where(
+          and(
+            eq(jobRuns.id, input.jobRunId),
+            eq(jobRuns.workspaceId, input.workspaceId),
+            eq(jobRuns.leaseOwner, input.workerId),
+            eq(jobRuns.fencingToken, input.fencingToken),
+          ),
+        );
+      return true;
     });
   }
 
-  async finishImport(
-    batchId: string,
-    jobRunId: string,
-    status: "COMPLETED" | "CANCELLED" | "FAILED",
-    errorMessage?: string,
-  ) {
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(importBatches)
-        .set({ status, updatedAt: new Date() })
-        .where(eq(importBatches.id, batchId));
-      await tx
+  async finishImport(input: {
+    batchId: string;
+    jobRunId: string;
+    workspaceId: string;
+    workerId: string;
+    fencingToken: number;
+    actorId: string;
+    correlationId: string;
+    status: "COMPLETED" | "CANCELLED" | "FAILED";
+    errorMessage?: string;
+  }) {
+    return this.db.transaction(async (tx) => {
+      const now = new Date();
+      const sourceStatus = input.status === "CANCELLED" ? "CANCELLATION_REQUESTED" : "RUNNING";
+      const [job] = await tx
         .update(jobRuns)
         .set({
-          status,
-          errorMessage: errorMessage ?? null,
+          status: input.status,
+          errorMessage: input.errorMessage ?? null,
           leaseOwner: null,
           leaseExpiresAt: null,
-          heartbeatAt: new Date(),
-          updatedAt: new Date(),
+          heartbeatAt: now,
+          updatedAt: now,
         })
-        .where(eq(jobRuns.id, jobRunId));
+        .where(
+          and(
+            eq(jobRuns.id, input.jobRunId),
+            eq(jobRuns.workspaceId, input.workspaceId),
+            eq(jobRuns.status, sourceStatus),
+            eq(jobRuns.leaseOwner, input.workerId),
+            eq(jobRuns.fencingToken, input.fencingToken),
+            gt(jobRuns.leaseExpiresAt, now),
+          ),
+        )
+        .returning({ id: jobRuns.id });
+      if (!job) {
+        await tx.insert(auditEvents).values({
+          workspaceId: input.workspaceId,
+          actorId: input.actorId,
+          correlationId: input.correlationId,
+          action: `catalog.finish.${input.status.toLowerCase()}`,
+          entityType: "JobRun",
+          entityId: input.jobRunId,
+          result: "DENIED",
+          metadata: {
+            reason: "invalid_source_stale_owner_token_or_lease",
+            fencingToken: input.fencingToken,
+          },
+        });
+        return false;
+      }
+      await tx
+        .update(importBatches)
+        .set({ status: input.status, updatedAt: now })
+        .where(
+          and(
+            eq(importBatches.id, input.batchId),
+            eq(importBatches.workspaceId, input.workspaceId),
+            eq(importBatches.jobRunId, input.jobRunId),
+          ),
+        );
+      await tx.insert(auditEvents).values({
+        workspaceId: input.workspaceId,
+        actorId: input.actorId,
+        correlationId: input.correlationId,
+        action: `catalog.finish.${input.status.toLowerCase()}`,
+        entityType: "JobRun",
+        entityId: input.jobRunId,
+        result: "SUCCESS",
+        metadata: {
+          status: input.status,
+          fencingToken: input.fencingToken,
+        },
+      });
+      return true;
     });
   }
 }
