@@ -1,0 +1,113 @@
+id: CODEX-09
+title: Make the seller workbench an installable same-origin mobile PWA
+approved-by: user-directive-2026-07-26-codex09-mobile
+goal: >-
+  Deliver an installable Android-oriented PWA over the operator's existing
+  Tailscale HTTPS origin, with explicit share-target intake, local inbox
+  persistence, optional standards-based Web Push, offline status, and a usable
+  360px layout.
+business_context: >-
+  The workbench is operated by one owner on an Android phone while the services
+  run on the owner's machine. Tailscale Serve provides the private HTTPS
+  same-origin boundary required by the existing httpOnly-cookie login. Future
+  catalog, support, and sourcing workflows will consume mobile inbox records,
+  but are not implemented in this task.
+dependencies:
+  - CODEX-08 merged by pull request 9
+  - CODEX-08 archived on main
+  - verified main baseline f9613e037782e27501a0d0dc99453170394ebde2
+  - operator-provided Tailscale, MagicDNS, HTTPS certificate, and Serve routing
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-09-mobile-pwa/**
+    - apps/web/package.json
+    - apps/web/.env.example
+    - apps/web/index.html
+    - apps/web/vite.config.ts
+    - apps/web/public/manifest.webmanifest
+    - apps/web/public/sw.js
+    - apps/web/public/icons/**
+    - apps/web/scripts/generate-pwa-icons.mjs
+    - apps/web/src/env.ts
+    - apps/web/src/main.tsx
+    - apps/web/src/styles.css
+    - apps/web/src/mobile/**
+    - apps/api/package.json
+    - apps/api/src/app.ts
+    - apps/api/src/push.ts
+    - packages/config/src/index.ts
+    - packages/contracts/src/index.ts
+    - packages/db/src/index.ts
+    - packages/db/src/mobile-repository.ts
+    - packages/db/src/schema/index.ts
+    - packages/db/migrations/0007_mobile_pwa.sql
+    - packages/db/migrations/meta/_journal.json
+    - docs/runbooks/mobile-access.md
+    - tests/integration/mobile-pwa.test.ts
+    - tests/e2e/mobile-pwa.spec.ts
+    - pnpm-lock.yaml
+  forbidden_paths:
+    - packages/platform/**
+    - packages/application/src/orchestration/platform-action-orchestrator.ts
+    - packages/domain/src/actions/**
+    - packages/domain/src/catalog/**
+    - packages/ai/**
+    - apps/worker/**
+    - packages/queue/**
+    - infra/**
+    - .github/workflows/**
+    - docs/product/**
+    - docs/reviews/**
+non_goals:
+  - Public internet exposure, native Android packaging, or a public multi-user service
+  - Xianyu, Douyin, or other platform APIs, page access, browser automation, cookies, or RPA
+  - Automatic classification of shared text or automatic platform actions
+  - Catalog, AI after-sales, sourcing analysis, or CODEX-10 and later product features
+  - Background sync of authenticated API responses
+constraints:
+  - Frontend and API remain same-origin in the deployed Tailscale Serve topology
+  - Vite allows only localhost defaults plus the .ts.net suffix, never all hosts
+  - Service Worker never caches authenticated API or health response bodies
+  - Share text is untrusted, bounded, rendered through React escaping, and requires explicit kind confirmation
+  - VAPID private material comes only from runtime configuration and is never committed or logged
+  - Push unsupported or denied states degrade without blocking inbox or existing features
+  - Database migration is additive and this task exclusively owns shared schema changes while active
+acceptance_criteria:
+  - Manifest, 192px and 512px maskable icons, and Service Worker satisfy automated installability checks
+  - Share-target POST opens a confirmation view and creates exactly one idempotent inbox record only after the user selects buyer_message or sourcing_lead
+  - Inbox records retain text, optional source application, kind, creation time, and trusted workspace ownership
+  - An authenticated server endpoint can send a VAPID Web Push notification whose click opens the intended same-origin view
+  - Unsupported and denied notification states are visible but do not block the application
+  - Offline state is explicit and authenticated API responses are not cached
+  - The existing workbench has no horizontal overflow at a 360px viewport
+  - The Tailscale reproduction runbook records Serve commands, HTTPS prerequisites, same-origin configuration, and Android manual checks
+  - Real PostgreSQL integration and Playwright PWA, share-target, offline, and mobile-layout tests pass
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration:required
+  - corepack pnpm test:e2e
+  - corepack pnpm test:contract
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - corepack pnpm governance:check
+  - git diff --check
+security_considerations:
+  - Share ingestion is authenticated, workspace scoped, length bounded, and idempotent
+  - Push endpoints and browser key material are not logged or returned through inbox APIs
+  - Notification target URLs are restricted to same-origin relative paths
+  - Service Worker cache policy excludes API, health, non-GET, and authenticated responses
+compliance_considerations:
+  - Platform capabilities remain DENIED
+  - Shared text is operator-provided input and never implies access to a source platform
+  - Inbox kind is chosen by the operator and is not inferred from platform content
+  - Web Push is operator-controlled and does not send platform messages
+rollback_plan: >-
+  Revert CODEX-09 commits and disable Service Worker registration and VAPID
+  runtime configuration. Additive inbox and push-subscription tables may remain
+  unused without affecting existing workflows. Unregister the PWA on the Android
+  device and remove the Tailscale Serve mapping only if the operator chooses.
