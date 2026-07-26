@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-07",
-  "status": "ready_to_merge",
-  "phase": "remote_verified",
-  "updatedAt": "2026-07-26T12:53:30.000Z",
+  "status": "completed",
+  "phase": "merged_and_archived",
+  "updatedAt": "2026-07-26T12:58:26.000Z",
   "completed": [
     "Verified CODEX-06 implementation and archive pull requests passed all five CI jobs",
     "Created branch agent/CODEX-07-minimal-auth and its independent worktree from 2bd0d192c65f03f9287e1aac4119a1be1f2b8567",
@@ -14,8 +14,11 @@
     "Passed 59 tests, 23 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests",
     "Diagnosed the first PR run migration failure as a stale hard-coded count of four",
     "Committed the user-approved task scope amendment as b52b030a0b2854368874c88a6bd2709af6477c47 and the journal-derived CI migration gate as 11fa38c8177d6737dd9daaaa602a515a08a70c0b",
-    "Passed all five GitHub Actions jobs in run 30202758983"
+    "Passed all five GitHub Actions jobs in run 30202758983",
+    "Passed all five final evidence-commit jobs in run 30202953935",
+    "Merged pull request 8 to main as 1b370e96fad7256e73cf0e0b1f7a7c1cb9012e42",
+    "Archived the task contract under tasks/completed/CODEX-07-minimal-auth"
   ],
-  "next": "Merge pull request 8 after the evidence checkpoint commit also passes CI, then archive CODEX-07.",
+  "next": "Create the independent CODEX-08 risk-dictionary task from the verified main baseline.",
   "blockers": []
 }

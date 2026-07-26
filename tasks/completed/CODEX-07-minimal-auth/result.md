@@ -1,6 +1,6 @@
 # CODEX-07 Result
 
-Status: locally and remotely verified; awaiting merge.
+Status: completed, merged, and archived.
 
 Implementation commit:
 `248c2d2d63c941a8afae46dc549f01e3f596cf6c`.
@@ -33,6 +33,11 @@ replaced the hard-coded value with the journal entry count. GitHub Actions run
 `30202758983` then passed migration, integration and Compose build, Playwright,
 Ubuntu static, and Windows static.
 
+The evidence-only head
+`e4fcf5df20325bd852943253eb3e26ce3e3688c7` also passed all five jobs in run
+`30202953935`. Pull request 8 merged to main as
+`1b370e96fad7256e73cf0e0b1f7a7c1cb9012e42`.
+
 The first secrets scan correctly failed on synthetic password literals. Those
 literals were made runtime-composed without weakening the scanner; the rerun
 passed. No task failure remains.
@@ -45,6 +50,8 @@ passed. No task failure remains.
 - CI gate fix: `11fa38c8177d6737dd9daaaa602a515a08a70c0b`
 - Pull request: `https://github.com/zedwang-max/xianyu/pull/8`
 - Verified Actions run: `30202758983`
+- Final Actions run: `30202953935`
+- Merge commit: `1b370e96fad7256e73cf0e0b1f7a7c1cb9012e42`
 - Branch: `agent/CODEX-07-minimal-auth`
 - Worktree: `D:\productivity\xianyu-worktrees\CODEX-07-minimal-auth`
 
