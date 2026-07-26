@@ -1,5 +1,6 @@
 id: CODEX-02
 title: Reproducible integration baseline
+approved-by: user-directive-2026-07-25
 goal: >-
   Integrate XY-001, XY-002, and XY-003 in dependency order onto clean main, produce
   one reproducible service baseline, expose a shared build commit, and verify empty
@@ -27,6 +28,7 @@ scope:
     - infra/docker/api.Dockerfile
     - infra/docker/worker.Dockerfile
     - infra/docker/web.Dockerfile
+    - .github/workflows/ci.yml
     - tests/contract/build-identity.test.ts
   imported_checkpoint_paths:
     - all paths changed by the four dependency commits above
