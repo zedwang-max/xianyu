@@ -1,6 +1,6 @@
 # CODEX-08 Result
 
-Status: locally verified; remote CI failed on a task-scope conflict.
+Status: finish implementation locally verified; remote CI rerun pending.
 
 Implementation commit:
 `028c963248a54f735cb9583c311cd9b5f820b81a`.
@@ -53,12 +53,47 @@ The minimal fix is two `COPY` lines in `infra/docker/api.Dockerfile`, but
 file has been changed. A narrow, independently committed task contract amendment
 is required before implementing the fix.
 
+The user approved that narrow scope amendment. Commit
+`1605c94eb03dcfbfb86c754c7f3d73a239ca5efd` contains only `task.yaml`. Commit
+`7a8bc8fe45a0760eca1408c5e04fa8969c365f13` adds the two required application
+package `COPY` lines without changing any other infrastructure file.
+
+The same implementation commit adds 18 virtual-goods review rules, raising the
+default dictionary from 19 to 37 rules. Three copyright-circumvention terms use
+the verified `prc-copyright-law-article-53` source; all other new terms use the
+explicitly non-legal `platform-listing-risk-heuristic` identifier. Migration
+`0006` seeds existing workspaces idempotently and enforces remaining active-rule
+capacity. New workspace bootstrap continues to use the canonical in-code
+dictionary in its registration transaction.
+
+Migration `0006` passed on both `xianyu` and
+`xianyu_codex08_fresh_20260726`; the retained empty verification database now
+contains 7 migration records and 37 enabled built-in rules. Integration tests
+also create isolated databases to prove the existing `0005` to `0006` path and
+the new-workspace bootstrap path independently.
+
+Final local validation passed:
+
+- formatting, lint, build, and typecheck;
+- 67/67 Vitest tests;
+- 27/27 required integration tests with zero skips;
+- 24/24 contract tests;
+- 5/5 Playwright tests;
+- architecture, compliance, secrets, governance, and `git diff --check`.
+
+The first focused integration attempt failed before test execution because a
+root test imported the database package's transitive Drizzle migrator. The test
+was corrected to execute repository migration SQL in journal order without
+expanding dependencies; the focused rerun passed 6/6.
+
 ## Recovery
 
 - Base: `46098d094bdc615d9465f8fe61db3df5302e74c8`
 - Contract: `d4e7f35f633f8f8edd1fe679b7aa442295fecde8`
 - Implementation: `028c963248a54f735cb9583c311cd9b5f820b81a`
 - Source-link fix: `48f15b0504ba653d74c160221fdd21e7c81f18db`
+- Finish scope amendment: `1605c94eb03dcfbfb86c754c7f3d73a239ca5efd`
+- Finish implementation: `7a8bc8fe45a0760eca1408c5e04fa8969c365f13`
 - Pull request: `https://github.com/zedwang-max/xianyu/pull/9`
 - Failed Actions run: `30203951402`
 - Branch: `agent/CODEX-08-risk-dictionary`
