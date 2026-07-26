@@ -83,5 +83,12 @@ The disposable database `xianyu_codex03_ci` was empty before applying the same
 - Docker Compose configuration and build: success inside the integration job.
 - Playwright evidence artifact: uploaded by the always-run artifact step.
 
-The PR is open and ready to merge but remains unmerged as requested. CODEX-04
-may now start from the validated CODEX-03 checkpoint.
+## Merge closure
+
+- Pull request `1` was revalidated after CODEX-02 merged.
+- CI run `30193444055` passed migration, integration, Playwright, Ubuntu static,
+  and Windows static.
+- Main merge: `2d099d868987912b9ec89746d07a71a9b1271931`
+
+CODEX-04 started from this integrated baseline. The worktree is now archival;
+the branch remains a recovery point.

@@ -24,11 +24,12 @@ Live verification:
   `architecture:check`, `compliance:check`, and `secrets:scan` passed;
 - 15 Vitest tests and 2 Playwright tests passed.
 
-Outstanding:
+Closure:
 
-- Docker Compose build is not verified because Docker/WSL is unavailable.
-- Plain-Node production API/Worker startup exposes an existing workspace package
-  export-resolution defect. Development/preview startup is healthy, but the production
-  entrypoints need a separately scoped package/export fix.
-
-No commit, push, or pull request was created.
+- The plain-Node package/export defect was fixed by XY-002.
+- Every XY-001 patch is represented in merged CODEX-02 and main; `git cherry`
+  reports no `+` commit.
+- CI later verified the Compose build. Local Docker daemon startup on this machine
+  remains unclaimed because WSL 2 was unavailable.
+- The original branch is retained as a recovery point; the obsolete worktree may
+  be removed.

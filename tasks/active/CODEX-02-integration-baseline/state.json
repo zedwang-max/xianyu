@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-02",
   "status": "completed",
-  "phase": "validated_runtime_baseline",
-  "updatedAt": "2026-07-25T16:32:00.000Z",
+  "phase": "remote_ci_passed_and_merged",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
   "completed": [
     "Created a dedicated worktree and branch from clean main 3783a39c443378ed2f5fa2169040593144f8adee",
     "Recorded protected checkpoint sources and integration order",
@@ -21,8 +21,9 @@
     "Built and started API, Web, and Worker from runtime checkpoint 42cbe6c",
     "Verified live and ready build identity, PostgreSQL, Memurai, Worker, and the Web bundle",
     "Verified CSV row errors and duplicate idempotency, risk blocking, cancellation, and Worker checkpoint recovery",
-    "Passed the final 35-test Vitest run plus architecture, compliance, secrets, and database checks"
+    "Passed the final 35-test Vitest run plus architecture, compliance, secrets, and database checks",
+    "Passed all three pull request CI jobs and merged pull request 2 to main"
   ],
-  "next": "Begin CODEX-03 in a new dependent worktree; do not modify this runtime checkpoint.",
-  "blockers": ["Docker Desktop is installed but WSL 2 and the Docker daemon are not enabled"]
+  "next": "Archived after CODEX-03 and CODEX-04 merged successfully.",
+  "blockers": []
 }

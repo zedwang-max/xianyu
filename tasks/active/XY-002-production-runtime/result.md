@@ -29,4 +29,13 @@ Environment:
 Remaining:
 
 - WSL 2 is not enabled, so the Docker daemon, image build, and empty-volume Compose
-  startup have not run.
+  startup have not run locally.
+
+Closure:
+
+- GitHub CI later passed Docker Compose configuration and image build.
+- Every XY-002 patch is represented in merged CODEX-02 and main; `git cherry`
+  reports no `+` commit.
+- Local daemon startup remains explicitly unverified and is not required to keep
+  this superseded worktree active.
+- The original branch is retained as a recovery point.

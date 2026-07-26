@@ -89,5 +89,14 @@ To resume the verified native runtime:
    `D:\DevTools\xianyu-infra\run-api.ps1`, and
    `D:\DevTools\xianyu-infra\run-web.ps1`.
 
-No merge into `main` was performed. Source worktrees and this integration
-worktree remain intact.
+## Remote closure
+
+- Pull request: `2`
+- CI run: `30193341158`
+- Gates: Ubuntu static, Windows static, and integration all succeeded.
+- Main merge: `57705b80505f6e192ffb5ad8a864a9f504f01d06`
+- Local Docker daemon startup remains unclaimed; CI verified Compose configuration
+  and build.
+
+The integration worktree is now superseded by main and can be removed after
+archival; its branch remains a recovery point.

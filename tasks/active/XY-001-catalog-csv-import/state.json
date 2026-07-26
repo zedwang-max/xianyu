@@ -1,8 +1,8 @@
 {
   "taskId": "XY-001",
-  "status": "in_progress",
-  "phase": "live_acceptance_complete_docker_validation_blocked",
-  "updatedAt": "2026-07-25T14:42:00.000Z",
+  "status": "completed",
+  "phase": "superseded_by_merged_integration_baseline",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
   "completed": [
     "Confirmed clean baseline at 3783a39",
     "Confirmed Docker CLI is unavailable",
@@ -20,11 +20,9 @@
     "Verified cancellation after a committed 100-row checkpoint",
     "Fixed cancellation checkpointing so it cannot revert CANCELLATION_REQUESTED to RUNNING",
     "Verified a forced Worker termination followed by recovery to 10000 of 10000 rows",
-    "Passed format, lint, typecheck, 15 tests including live database integration, build, architecture, compliance, secrets scan, and 2 Playwright tests"
+    "Passed format, lint, typecheck, 15 tests including live database integration, build, architecture, compliance, secrets scan, and 2 Playwright tests",
+    "Confirmed every XY-001 patch is represented in merged CODEX-02 and main"
   ],
-  "next": "Validate the production Node entrypoints and Docker Compose build after the task scope is expanded and Docker Desktop/WSL is available.",
-  "blockers": [
-    "Docker CLI and WSL are unavailable; enabling the Windows virtualization runtime requires an administrator action and may require a reboot",
-    "Built API and Worker entrypoints cannot currently resolve workspace package source exports under plain Node; fixing package/export configuration is outside this task's allowed paths"
-  ]
+  "next": "No further work in this task; recover from main or the retained branch if needed.",
+  "blockers": []
 }

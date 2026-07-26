@@ -43,13 +43,13 @@ Generated artifacts:
 - A sensitive-pattern scan found zero credential, email, phone, bearer, token, password,
   or session hits.
 
-Recovery:
+Closure and recovery:
 
-1. Preserve this worktree.
-2. Recover `a249a0d7658c080c03dea5efa6ac95606c48590d`; the documentation
-   follow-up commit only records this SHA and does not change product code.
-3. Apply all migrations through `0002_content_risk_detection` to an empty or disposable
-   PostgreSQL database.
-4. Set `INTEGRATION_DATABASE_URL`, then run unit, integration, E2E, build, architecture,
-   compliance, and secrets checks.
-5. Do not add `.playwright-cli/` to Git.
+1. Every XY-003 patch is represented in merged CODEX-02 and main; `git cherry`
+   reports no `+` commit.
+2. Recover the original worktree from the retained branch if historical inspection
+   is needed.
+3. `.playwright-cli/` contained generated synthetic screenshots/page trees only,
+   was never committed, and is ignored by the integrated baseline.
+4. Apply migrations through `0002_content_risk_detection` only in a disposable
+   database when reproducing this historical checkpoint.

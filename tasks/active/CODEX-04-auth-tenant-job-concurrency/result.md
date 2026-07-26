@@ -40,9 +40,13 @@ Status: local implementation complete; remote publication and CI evidence pendin
 The local PostgreSQL migration also succeeded against the existing development
 database. A separate empty database was migrated, queried, and then removed.
 
-## Remaining
+## Remote closure
 
-The branch is not pushed and no CODEX-04 PR is created because this task has no
-explicit push/PR authorization. Remote CI is therefore not claimed. CODEX-05
-must start only after this checkpoint is published and accepted as its
-dependency.
+- Pull request: `3`
+- CI run: `30193601138`
+- Gates: four-migration empty database, required integration with zero skips,
+  authenticated Playwright flow, Ubuntu static, and Windows static all succeeded.
+- Main merge: `e429a2821e8f0c40d0420d38bf668ee6d81a2c98`
+
+CODEX-05 was created from this main commit. No later task may use the former
+mixed XY service environment.

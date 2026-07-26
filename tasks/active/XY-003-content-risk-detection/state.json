@@ -1,8 +1,8 @@
 {
   "taskId": "XY-003",
   "status": "completed",
-  "phase": "checkpoint_committed",
-  "updatedAt": "2026-07-25T16:18:00.000Z",
+  "phase": "merged_via_integration_baseline",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
   "completed": [
     "Created a dedicated branch and worktree from XY-002 commit a181518",
     "Defined the advisory and non-authoritative rule boundary",
@@ -15,10 +15,9 @@
     "Passed 12 unit tests, 5 real integration tests, and 3 Playwright tests",
     "Passed lint, post-build typecheck, build, architecture, compliance, secrets scan, scoped formatting, and git diff --check",
     "Audited .playwright-cli as generated synthetic-only data and excluded it from the checkpoint",
-    "Committed all valuable XY-003 changes as a249a0d7658c080c03dea5efa6ac95606c48590d"
+    "Committed all valuable XY-003 changes as a249a0d7658c080c03dea5efa6ac95606c48590d",
+    "Confirmed every XY-003 patch is represented in merged CODEX-02 and main"
   ],
-  "next": "Use checkpoint a249a0d7658c080c03dea5efa6ac95606c48590d as the XY-003 source for CODEX-02 integration; do not continue feature work in this worktree.",
-  "blockers": [
-    "Root format:check includes CRLF baseline files and untracked Playwright CLI artifacts; task-scoped formatting passes without changing out-of-scope files"
-  ]
+  "next": "No further work in this task; recover from main or the retained branch if needed.",
+  "blockers": []
 }

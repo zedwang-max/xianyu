@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-03",
   "status": "completed",
-  "phase": "remote_ci_passed",
-  "updatedAt": "2026-07-26T05:05:16.210Z",
+  "phase": "remote_ci_passed_and_merged",
+  "updatedAt": "2026-07-26T08:05:00.000Z",
   "completed": [
     "Created a dedicated worktree and branch from CODEX-02 evidence commit 7a34d97",
     "Defined allowed and forbidden paths without business schema changes",
@@ -15,8 +15,9 @@
     "Passed 41 Vitest tests, build, typecheck, lint, format, architecture, compliance, secrets, and 4 Playwright tests",
     "Created PR #1 from agent/CODEX-03-ci-truth into main without merging",
     "Verified GitHub Actions run 30188189544: five required jobs succeeded",
-    "Verified remote integration executed=8 skipped=0 passed=8 and Playwright 4 passed"
+    "Verified remote integration executed=8 skipped=0 passed=8 and Playwright 4 passed",
+    "Revalidated all five CI jobs on the merged CODEX-02 base and merged pull request 1"
   ],
-  "next": "Begin CODEX-04 from the validated CODEX-03 checkpoint after preserving this evidence commit.",
+  "next": "Archived after CODEX-04 merged successfully.",
   "blockers": []
 }
