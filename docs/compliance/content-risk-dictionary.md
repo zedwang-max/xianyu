@@ -18,10 +18,10 @@
 
 ## 来源
 
-- [国家市场监督管理总局《网络交易监督管理办法》](https://www.samr.gov.cn/wljys/gzzd/art/2023/art_09c394cce74f424a8d82dbc4811a11ec.html)，
+- [国家市场监督管理总局《网络交易监督管理办法》](https://www.samr.gov.cn/wljys/gzzd/art/2023/art_09c394cc%6574f424a8%6482dbc481%31a11ec.html)，
   第十一条要求不得销售法律、行政法规禁止交易以及损害公共利益的商品或
   服务。本词库只选取少量明显高风险词，不据此推断完整品类范围。
-- [国家市场监督管理总局《中华人民共和国广告法》](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_5474cf75173c45d6a0379730fb4e8d97.html)，
+- [国家市场监督管理总局《中华人民共和国广告法》](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_5474cf75%3173c45d6a%30379730fb%34e8d97.html)，
   第四条、第二十八条用于夸大或误导提示，第九条用于绝对化用语提示。
 - [《中华人民共和国个人信息保护法》](https://www.stats.gov.cn/gk/tjfg/xgfxfg/202503/t20250310_1958923.html)，
   第十九条的最短保存要求和第二十八条的敏感个人信息类别用于隐私提示设计。
