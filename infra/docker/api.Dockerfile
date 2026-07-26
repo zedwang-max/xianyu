@@ -10,6 +10,7 @@ COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/queue/package.json packages/queue/package.json
 COPY packages/observability/package.json packages/observability/package.json
+COPY packages/application/package.json packages/application/package.json
 RUN pnpm install --frozen-lockfile
 COPY apps/api apps/api
 COPY packages/domain packages/domain
@@ -19,6 +20,7 @@ COPY packages/contracts packages/contracts
 COPY packages/db packages/db
 COPY packages/queue packages/queue
 COPY packages/observability packages/observability
+COPY packages/application packages/application
 RUN pnpm --filter @xianyu/api... build
 
 FROM node:24-alpine

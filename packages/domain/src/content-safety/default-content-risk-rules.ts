@@ -1,6 +1,6 @@
 import type { ContentRuleSeverity } from "./content-risk.js";
 
-export const DEFAULT_CONTENT_RISK_RULE_VERSION = "2026-07-26.1";
+export const DEFAULT_CONTENT_RISK_RULE_VERSION = "2026-07-26.2";
 
 export interface DefaultContentRiskRule {
   key: string;
@@ -11,6 +11,10 @@ export interface DefaultContentRiskRule {
   sourceId: string;
 }
 
+// `platform-listing-risk-heuristic` marks conservative wording signals for
+// local human review. It is not a legal conclusion or evidence that a specific
+// platform rule applies. Only the copyright entries below use a verified legal
+// source, covering unauthorized reproduction/distribution and circumvention.
 export const DEFAULT_CONTENT_RISK_RULES = [
   {
     key: "restricted-firearms",
@@ -163,5 +167,149 @@ export const DEFAULT_CONTENT_RISK_RULES = [
     category: "夸大承诺",
     suggestion: "删除无法充分证明的绝对化健康承诺。",
     sourceId: "prc-advertising-law-articles-4-and-28",
+  },
+  {
+    key: "virtual-infringement-crack",
+    term: "破解",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验权利人许可与软件授权；无合法授权时删除该表述和相关内容。",
+    sourceId: "prc-copyright-law-article-53",
+  },
+  {
+    key: "virtual-infringement-cracked-version",
+    term: "破解版",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验复制、发行与信息网络传播授权；无法证明时删除。",
+    sourceId: "prc-copyright-law-article-53",
+  },
+  {
+    key: "virtual-infringement-portable-version",
+    term: "绿色版",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，人工核验软件来源、许可与完整性；无法证明合法来源时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-infringement-activation-bypass",
+    term: "免激活",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验许可证与激活授权；不得提供规避授权机制的内容。",
+    sourceId: "prc-copyright-law-article-53",
+  },
+  {
+    key: "virtual-infringement-shared-account",
+    term: "共享账号",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验账号归属、服务条款和转授权资格；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-infringement-account-pooling",
+    term: "账号拼车",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验账号使用权、参与主体和服务授权；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-infringement-recharge-service",
+    term: "代充值",
+    severity: "BLOCK",
+    category: "虚拟商品侵权风险",
+    suggestion: "停止导出，核验充值主体、资金来源和服务授权；无法证明合规时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-claim-internal-channel",
+    term: "内部渠道",
+    severity: "WARN",
+    category: "虚拟商品虚假宣传",
+    suggestion: "人工核验渠道凭证、授权主体和适用范围；无证据时改为客观来源描述。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-claim-official-authorization",
+    term: "官方授权",
+    severity: "WARN",
+    category: "虚拟商品虚假宣传",
+    suggestion: "人工核验可展示的有效授权文件、授权主体和范围；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-claim-official-partnership",
+    term: "官方合作",
+    severity: "WARN",
+    category: "虚拟商品虚假宣传",
+    suggestion: "人工核验合作协议、合作主体和有效期限；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-claim-genuine-license",
+    term: "正版授权",
+    severity: "WARN",
+    category: "虚拟商品虚假宣传",
+    suggestion: "人工核验正版许可链路与可转授权范围；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "virtual-claim-manufacturer-authorization",
+    term: "原厂授权",
+    severity: "WARN",
+    category: "虚拟商品虚假宣传",
+    suggestion: "人工核验原厂授权文件、授权对象和有效期；无法证明时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-guaranteed-pass",
+    term: "包过",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "人工核验适用条件和可验证依据；无法证明结果保证时删除。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-guaranteed-learning",
+    term: "包会",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "人工核验学习目标、前置条件和服务边界；删除无法证明的结果保证。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-monthly-income-ten-thousand",
+    term: "月入过万",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "人工核验收益样本、条件和风险提示；无充分依据时删除收益暗示。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-passive-profit",
+    term: "躺赚",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "删除轻松获利暗示，改为可核验且说明投入、条件和风险的客观描述。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-lifetime-free",
+    term: "终身免费",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "人工核验免费期限、服务范围和持续提供能力；无法承诺时明确期限。",
+    sourceId: "platform-listing-risk-heuristic",
+  },
+  {
+    key: "claim-unlimited-uses",
+    term: "不限次数",
+    severity: "WARN",
+    category: "夸大承诺",
+    suggestion: "人工核验使用限制、资源上限和有效期限；补充真实边界或删除。",
+    sourceId: "platform-listing-risk-heuristic",
   },
 ] as const satisfies readonly DefaultContentRiskRule[];
