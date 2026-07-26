@@ -32,6 +32,9 @@ scope:
     - tests/integration/auth-session-lifecycle.test.ts
     - tests/integration/auth-tenant-job-concurrency.test.ts
     - tests/e2e/auth-flow.spec.ts
+    - tests/e2e/catalog-csv-import.spec.ts
+    - tests/e2e/content-risk-detection.spec.ts
+    - tests/e2e/health.spec.ts
     - tests/e2e/real-catalog-flow.spec.ts
     - package.json
     - pnpm-lock.yaml
