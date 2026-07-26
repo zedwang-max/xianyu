@@ -59,6 +59,7 @@ test("creates a workspace rule, scans text, and shows a blocking result", async 
             severity: "BLOCK",
             category: createdRule.category,
             suggestion: createdRule.suggestion,
+            matchMode: "HOMOPHONE",
             start: 2,
             end: 8,
             matchedText: "测 试-禁词",
@@ -80,5 +81,6 @@ test("creates a workspace rule, scans text, and shows a blocking result", async 
   const result = page.locator(".scan-result");
   await expect(result.getByText("存在 1 个阻断项")).toBeVisible();
   await expect(result.getByText("测 试-禁词", { exact: true })).toBeVisible();
+  await expect(result.getByText(/同音疑似规避/)).toBeVisible();
   await expect(result.getByText("删除测试文本")).toBeVisible();
 });

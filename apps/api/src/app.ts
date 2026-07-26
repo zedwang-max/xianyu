@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyReply } from "fastify";
+import { normalizeLocalContentRiskTerm, scanLocalContentRisk } from "@xianyu/application";
 import {
   catalogImportFilenameSchema,
   contentRiskScanSchema,
@@ -25,9 +26,7 @@ import {
   ContentRiskValidationError,
   MAX_CATALOG_CSV_BYTES,
   createJobRun,
-  normalizeContentRiskTerm,
   parseCatalogCsv,
-  scanContentRisk,
 } from "@xianyu/domain";
 import { createLogger } from "@xianyu/observability";
 import { PlatformAdapterRegistry } from "@xianyu/platform";
@@ -609,7 +608,7 @@ export function buildApp(config: AppConfig) {
         correlationId: request.id,
       });
     }
-    const normalizedTerm = normalizeContentRiskTerm(input.data.term);
+    const normalizedTerm = normalizeLocalContentRiskTerm(input.data.term);
     if (normalizedTerm.length < 2) {
       return reply.code(400).send({
         code: "INVALID_CONTENT_RULE",
@@ -625,6 +624,13 @@ export function buildApp(config: AppConfig) {
       category: input.data.category,
       ...(input.data.suggestion ? { suggestion: input.data.suggestion } : {}),
     });
+    if (created.limitReached) {
+      return reply.code(409).send({
+        code: "CONTENT_RULE_LIMIT_REACHED",
+        message: "当前 workspace 的启用规则已达到上限",
+        correlationId: request.id,
+      });
+    }
     if (created.duplicate) {
       return reply.code(409).send({
         code: "DUPLICATE_CONTENT_RULE",
@@ -632,7 +638,7 @@ export function buildApp(config: AppConfig) {
         correlationId: request.id,
       });
     }
-    return reply.code(201).send(created.rule);
+    return reply.code(201).send(created.rule!);
   });
 
   app.post<{ Params: { id: string } }>("/api/content-rules/:id/disable", async (request, reply) => {
@@ -668,7 +674,7 @@ export function buildApp(config: AppConfig) {
     }
 
     try {
-      const result = scanContentRisk(
+      const result = scanLocalContentRisk(
         input.data.text,
         await contentRiskRepository.listActiveRules(context.workspaceId),
       );

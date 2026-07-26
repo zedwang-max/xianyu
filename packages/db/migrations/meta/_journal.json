@@ -36,6 +36,20 @@
       "when": 1785078000000,
       "tag": "0004_minimal_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1785087000000,
+      "tag": "0005_seeded_content_risk",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1785090600000,
+      "tag": "0006_virtual_goods_risk_rules",
+      "breakpoints": true
     }
   ]
 }

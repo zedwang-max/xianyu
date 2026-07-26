@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -12,6 +16,8 @@
   },
   "dependencies": {
     "@xianyu/domain": "workspace:*",
-    "@xianyu/platform": "workspace:*"
+    "@xianyu/platform": "workspace:*",
+    "opencc-js": "1.4.1",
+    "pinyin-pro": "3.28.2"
   }
 }

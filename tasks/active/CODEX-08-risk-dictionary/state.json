@@ -1,0 +1,27 @@
+{
+  "taskId": "CODEX-08",
+  "status": "in_progress",
+  "phase": "finish_locally_verified",
+  "updatedAt": "2026-07-26T14:24:00.000Z",
+  "completed": [
+    "Merged and archived CODEX-07 with all five main CI jobs green",
+    "Created branch agent/CODEX-08-risk-dictionary and its independent worktree from 46098d094bdc615d9465f8fe61db3df5302e74c8",
+    "Committed the approved CODEX-08 task contract independently as d4e7f35f633f8f8edd1fe679b7aa442295fecde8",
+    "Committed the local risk-review implementation as 028c963248a54f735cb9583c311cd9b5f820b81a",
+    "Preserved official source links under the document hash gate as 48f15b0504ba653d74c160221fdd21e7c81f18db",
+    "Added 19 source-labelled built-in rules across restricted categories, advertising language, privacy, and exaggerated claims",
+    "Added simplified/traditional normalization, homophone findings, English whole-word boundaries, and transactional active-rule limits",
+    "Migrated the existing database and a fresh empty PostgreSQL database through 0005",
+    "Verified a fresh bootstrap workspace receives 19 enabled built-in rules in the registration transaction",
+    "Passed 64 tests, 25 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests",
+    "Pushed agent/CODEX-08-risk-dictionary and opened draft pull request 9",
+    "Verified Actions run 30203951402 passed migration, both static jobs, and all integration tests before Docker Compose build exposed a missing application-package COPY",
+    "Committed the user-approved task scope amendment independently as 1605c94eb03dcfbfb86c754c7f3d73a239ca5efd",
+    "Committed the Docker image fix, 18 virtual-goods rules, additive migration 0006, documentation, and tests as 7a8bc8fe45a0760eca1408c5e04fa8969c365f13",
+    "Applied migration 0006 to the development database and the retained empty verification database",
+    "Verified existing-workspace migration and new-workspace bootstrap paths both produce 37 enabled built-in rules",
+    "Passed 67 tests, 27 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests"
+  ],
+  "next": "Push the verified commits, require all five pull request jobs to pass, merge pull request 9, then archive the task on main.",
+  "blockers": []
+}
