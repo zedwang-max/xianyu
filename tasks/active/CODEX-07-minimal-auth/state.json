@@ -1,0 +1,13 @@
+{
+  "taskId": "CODEX-07",
+  "status": "in_progress",
+  "phase": "contract_approved",
+  "updatedAt": "2026-07-26T11:08:00.000Z",
+  "completed": [
+    "Verified CODEX-06 implementation and archive pull requests passed all five CI jobs",
+    "Created branch agent/CODEX-07-minimal-auth and its independent worktree from 2bd0d192c65f03f9287e1aac4119a1be1f2b8567",
+    "Committed the approved CODEX-07 task contract independently as 0a240af26a11324b8463c7efc884bc277af23ba2"
+  ],
+  "next": "Add failing authentication lifecycle tests, then implement the additive credential and invitation migration.",
+  "blockers": []
+}
