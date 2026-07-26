@@ -1,0 +1,68 @@
+id: CODEX-03
+title: Make CI integration and Playwright gates truthful
+goal: >-
+  Align database and Redis environment variables across applications, tests, and CI;
+  fail when required suites skip; run empty-database migrations and Playwright in CI;
+  and add one real API-to-database-to-queue-to-Worker-to-database-to-UI flow.
+business_context: >-
+  CODEX-02 produced one reproducible runtime checkpoint. CI must now prove that the
+  infrastructure-backed suites actually execute instead of reporting green through
+  missing dependencies or mock-only browser coverage.
+dependencies:
+  - CODEX-02 runtime checkpoint 42cbe6c6dba7a87a22ee864c78ac24b47c724047
+  - CODEX-02 evidence commit 7a34d97a33501b4882e578e5df8127170a2b758a
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-03-ci-truth/**
+    - .github/workflows/ci.yml
+    - package.json
+    - playwright.config.ts
+    - apps/api/src/app.ts
+    - infra/scripts/test-suite-gate.mjs
+    - tests/integration/**
+    - tests/e2e/**
+    - tests/contract/ci-truth.test.ts
+  forbidden_paths:
+    - packages/db/src/schema/**
+    - packages/db/migrations/**
+    - packages/domain/**
+    - packages/platform/**
+    - packages/ai/**
+    - apps/worker/src/**
+    - apps/web/src/**
+    - pnpm-lock.yaml
+non_goals:
+  - Business behavior or database schema changes
+  - Authentication, lease/fencing, outbox, or platform fulfillment
+  - Removing existing mock UI tests
+constraints:
+  - PostgreSQL and Redis are required in CI-backed integration and real E2E suites
+  - Required suites must report executed and skipped counts and fail on unexpected skip
+  - Playwright commands use corepack pnpm and wait for API readiness
+  - Docker daemon availability is not assumed
+acceptance_criteria:
+  - Application, tests, and CI use DATABASE_URL and REDIS_URL consistently
+  - Empty-database migrations are an independent CI gate
+  - Integration tests cannot silently pass when PostgreSQL or Redis is absent
+  - Playwright is a required CI job with retries, trace, screenshot, and timeout
+  - Existing mock UI tests remain
+  - One real browser flow observes API, PostgreSQL, BullMQ Worker, and final UI state
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration:required
+  - corepack pnpm test:e2e
+  - corepack pnpm test:e2e:real
+  - corepack pnpm build
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+security_considerations:
+  - CI uses synthetic data and service-container credentials only
+  - Playwright artifacts must not contain real user data or credentials
+compliance_considerations:
+  - No platform adapter or capability changes
+rollback_plan: >-
+  Revert only the CODEX-03 commits; retain the CODEX-02 checkpoint and worktree.

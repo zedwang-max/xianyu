@@ -7,14 +7,14 @@ import {
 } from "../../packages/db/src/index.js";
 import { parseCatalogCsv } from "../../packages/domain/src/index.js";
 
-const databaseUrl = process.env.INTEGRATION_DATABASE_URL;
-const suite = databaseUrl ? describe : describe.skip;
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is required for catalog integration tests");
 const workspaceA = `test-catalog-a-${randomUUID()}`;
 const workspaceB = `test-catalog-b-${randomUUID()}`;
 const workspaceC = `test-catalog-c-${randomUUID()}`;
-const database = databaseUrl ? createDatabase(databaseUrl, 1) : undefined;
+const database = createDatabase(databaseUrl, 1);
 
-suite("catalog CSV database integration", () => {
+describe("catalog CSV database integration", () => {
   let catalogRepository: CatalogRepository;
   let jobRepository: JobRunRepository;
   const csv = [
@@ -24,19 +24,16 @@ suite("catalog CSV database integration", () => {
   const parsed = parseCatalogCsv(new TextEncoder().encode(csv));
 
   beforeAll(async () => {
-    await database!.sql`select 1`;
-    catalogRepository = new CatalogRepository(database!.db);
-    jobRepository = new JobRunRepository(database!.db);
+    await database.sql`select 1`;
+    catalogRepository = new CatalogRepository(database.db);
+    jobRepository = new JobRunRepository(database.db);
   });
 
   afterAll(async () => {
-    await database!
-      .sql`delete from product_variants where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
-    await database!
-      .sql`delete from products where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
-    await database!
-      .sql`delete from job_runs where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
-    await database!.sql.end();
+    await database.sql`delete from product_variants where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
+    await database.sql`delete from products where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
+    await database.sql`delete from job_runs where workspace_id in (${workspaceA}, ${workspaceB}, ${workspaceC})`;
+    await database.sql.end();
   });
 
   it("is idempotent per workspace while keeping workspaces isolated", async () => {
@@ -78,7 +75,7 @@ suite("catalog CSV database integration", () => {
       await catalogRepository.finishImport(created.batch.id, created.batch.jobRunId, "COMPLETED");
     }
 
-    const products = await database!.sql`
+    const products = await database.sql`
       select workspace_id, count(*)::int as count
       from products
       where workspace_id in (${workspaceA}, ${workspaceB})

@@ -99,7 +99,7 @@ export function buildApp(config: AppConfig) {
       app.log.warn({ error }, "Worker readiness check failed");
     }
     const status = Object.values(checks).every((check) => check === "ok") ? "ok" : "degraded";
-    if (status !== "ok") await reply.code(503);
+    if (status !== "ok") reply.code(503);
     return {
       status,
       service: "api",

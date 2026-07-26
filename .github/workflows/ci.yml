@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   static:
     strategy:
@@ -17,17 +20,47 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm architecture:check
-      - run: pnpm compliance:check
-      - run: pnpm secrets:scan
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm format:check
+      - run: corepack pnpm lint
+      - run: corepack pnpm build
+      - run: corepack pnpm typecheck
+      - run: corepack pnpm test:unit
+      - run: corepack pnpm test:contract
+      - run: corepack pnpm architecture:check
+      - run: corepack pnpm compliance:check
+      - run: corepack pnpm secrets:scan
+
+  migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: xianyu
+          POSTGRES_USER: xianyu
+          POSTGRES_PASSWORD: xianyu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U xianyu -d xianyu"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://xianyu:xianyu@127.0.0.1:5432/xianyu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - name: Apply migrations to the empty service database
+        run: corepack pnpm db:migrate
+      - name: Verify migration count
+        run: test "$(psql "$DATABASE_URL" -Atc 'select count(*) from drizzle.__drizzle_migrations')" = "3"
+      - run: corepack pnpm db:check
 
   integration:
+    needs: migration
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,16 +82,66 @@ jobs:
     env:
       DATABASE_URL: postgres://xianyu:xianyu@127.0.0.1:5432/xianyu
       REDIS_URL: redis://127.0.0.1:6379
+      BUILD_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm db:migrate
-      - run: pnpm db:check
-      - run: pnpm test:integration
-      - run: pnpm test:contract
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm db:migrate
+      - run: corepack pnpm test:integration:required
+      - run: corepack pnpm test:contract
       - run: docker compose -f infra/docker-compose.yml config
       - run: docker compose -f infra/docker-compose.yml build
+
+  playwright:
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: xianyu
+          POSTGRES_USER: xianyu
+          POSTGRES_PASSWORD: xianyu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U xianyu -d xianyu"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: postgres://xianyu:xianyu@127.0.0.1:5432/xianyu
+      REDIS_URL: redis://127.0.0.1:6379
+      BUILD_COMMIT: ${{ github.sha }}
+      VITE_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm exec playwright install --with-deps chromium
+      - run: corepack pnpm db:migrate
+      - run: corepack pnpm build
+      - name: Run mock and real browser gates
+        run: corepack pnpm test:e2e
+      - name: Upload Playwright failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
