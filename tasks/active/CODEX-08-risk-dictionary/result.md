@@ -1,6 +1,6 @@
 # CODEX-08 Result
 
-Status: locally verified; remote CI pending.
+Status: locally verified; remote CI failed on a task-scope conflict.
 
 Implementation commit:
 `028c963248a54f735cb9583c311cd9b5f820b81a`.
@@ -41,12 +41,26 @@ argument quoting or a deliberately invalid test hash; the final valid bootstrap
 command passed. Docker version inspection timed out, so Docker Compose is not
 claimed as locally verified.
 
+Draft pull request 9 started Actions run `30203951402`. Migration, Ubuntu
+static, Windows static, and the required integration suite passed. The
+integration job then failed only at `docker compose build`: `api.Dockerfile`
+does not copy the newly required `packages/application` package, so the image
+build reports `TS2307` for `@xianyu/application`. Playwright was skipped by the
+failed dependency.
+
+The minimal fix is two `COPY` lines in `infra/docker/api.Dockerfile`, but
+`infra/**` is explicitly forbidden by the current task contract. No out-of-scope
+file has been changed. A narrow, independently committed task contract amendment
+is required before implementing the fix.
+
 ## Recovery
 
 - Base: `46098d094bdc615d9465f8fe61db3df5302e74c8`
 - Contract: `d4e7f35f633f8f8edd1fe679b7aa442295fecde8`
 - Implementation: `028c963248a54f735cb9583c311cd9b5f820b81a`
 - Source-link fix: `48f15b0504ba653d74c160221fdd21e7c81f18db`
+- Pull request: `https://github.com/zedwang-max/xianyu/pull/9`
+- Failed Actions run: `30203951402`
 - Branch: `agent/CODEX-08-risk-dictionary`
 - Worktree: `D:\productivity\xianyu-worktrees\CODEX-08-risk-dictionary`
 

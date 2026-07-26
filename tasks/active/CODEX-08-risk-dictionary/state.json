@@ -1,8 +1,8 @@
 {
   "taskId": "CODEX-08",
   "status": "in_progress",
-  "phase": "locally_verified",
-  "updatedAt": "2026-07-26T13:22:00.000Z",
+  "phase": "remote_ci_scope_decision",
+  "updatedAt": "2026-07-26T13:29:00.000Z",
   "completed": [
     "Merged and archived CODEX-07 with all five main CI jobs green",
     "Created branch agent/CODEX-08-risk-dictionary and its independent worktree from 46098d094bdc615d9465f8fe61db3df5302e74c8",
@@ -13,8 +13,12 @@
     "Added simplified/traditional normalization, homophone findings, English whole-word boundaries, and transactional active-rule limits",
     "Migrated the existing database and a fresh empty PostgreSQL database through 0005",
     "Verified a fresh bootstrap workspace receives 19 enabled built-in rules in the registration transaction",
-    "Passed 64 tests, 25 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests"
+    "Passed 64 tests, 25 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests",
+    "Pushed agent/CODEX-08-risk-dictionary and opened draft pull request 9",
+    "Verified Actions run 30203951402 passed migration, both static jobs, and all integration tests before Docker Compose build exposed a missing application-package COPY"
   ],
-  "next": "Push the branch, open a pull request, and require all GitHub Actions jobs before merge.",
-  "blockers": []
+  "next": "Obtain approval for a narrow task contract amendment covering infra/docker/api.Dockerfile, then add the two required application-package COPY lines and rerun CI.",
+  "blockers": [
+    "The required Docker image fix is in infra/**, which the current CODEX-08 task contract explicitly forbids."
+  ]
 }
