@@ -1,0 +1,26 @@
+{
+  "taskId": "CODEX-09",
+  "status": "in_progress",
+  "phase": "ci_fix_verified",
+  "updatedAt": "2026-07-26T16:39:48.7309269Z",
+  "completed": [
+    "Created the independent task contract commit e73c0e7d7ca946a4680e1f5dffe556c6cbc9a038",
+    "Created the recoverable implementation commit 8e52ee58f20e391853eff7b2cc2733b95112ff51",
+    "Added an installable manifest, maskable icons, service worker, offline state, and same-origin Tailscale configuration",
+    "Added explicit share-target confirmation and workspace-scoped idempotent mobile inbox persistence",
+    "Added optional VAPID Web Push subscription and authenticated server trigger paths without committing keys",
+    "Applied migration 0007 to the development database",
+    "Migrated a disposable empty PostgreSQL database through all 8 migrations and verified both mobile tables",
+    "Passed 71 Vitest tests, 31 required integration tests with zero skips, 24 contract tests, and 8 Playwright tests",
+    "Passed format, lint, build, typecheck, architecture, compliance, secrets, governance, and git diff checks",
+    "Restored the pre-existing main development services after isolated browser verification and confirmed readiness",
+    "Opened draft PR 10 and recorded Actions run 30210607182",
+    "Diagnosed the first CI Playwright failure as Linux Chromium narrow-viewport min-content overflow",
+    "Created the focused mobile layout fix commit 082fec4d105fa0b4ff5284f11996e16cf29d7201",
+    "Passed the focused mobile PWA Playwright suite with 3 tests after the fix and restored main readiness"
+  ],
+  "next": "Push the CI fix, verify every replacement CI job, mark PR 10 ready, merge to main, then record Android manual acceptance as pending and archive the task.",
+  "blockers": [
+    "Android installation, Android share-sheet registration, and real Web Push delivery require operator testing on the enrolled phone."
+  ]
+}

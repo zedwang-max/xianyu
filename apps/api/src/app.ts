@@ -7,10 +7,14 @@ import {
   catalogImportFilenameSchema,
   contentRiskScanSchema,
   contentRuleIdSchema,
+  createMobileInboxItemSchema,
   createInvitationSchema,
   createContentRuleSchema,
   createDemoJobSchema,
   loginSchema,
+  pushNotificationSchema,
+  pushSubscriptionSchema,
+  pushUnsubscribeSchema,
   registerSchema,
   resourceIdSchema,
 } from "@xianyu/contracts";
@@ -19,6 +23,7 @@ import {
   CatalogRepository,
   ContentRiskRepository,
   JobRunRepository,
+  MobileRepository,
   createDatabase,
 } from "@xianyu/db";
 import {
@@ -47,6 +52,7 @@ import {
   readSessionCookie,
   verifyPassword,
 } from "./auth.js";
+import { WebPushService, type SendPushNotification } from "./push.js";
 
 const correlationIdPattern = /^[\w-]{1,64}$/;
 const authenticationPublicPaths = new Set([
@@ -56,7 +62,10 @@ const authenticationPublicPaths = new Set([
   "/api/auth/logout",
 ]);
 
-export function buildApp(config: AppConfig) {
+export function buildApp(
+  config: AppConfig,
+  dependencies: { sendPushNotification?: SendPushNotification } = {},
+) {
   const logger = createLogger(config.LOG_LEVEL);
   const app = Fastify({
     loggerInstance: logger,
@@ -72,6 +81,8 @@ export function buildApp(config: AppConfig) {
   const repository = new JobRunRepository(db);
   const catalogRepository = new CatalogRepository(db);
   const contentRiskRepository = new ContentRiskRepository(db);
+  const mobileRepository = new MobileRepository(db);
+  const pushService = new WebPushService(config, dependencies.sendPushNotification);
   const { connection, queue } = createDemoJobQueue(config.REDIS_URL);
   const { connection: catalogConnection, queue: catalogQueue } = createCatalogImportQueue(
     config.REDIS_URL,
@@ -382,6 +393,151 @@ export function buildApp(config: AppConfig) {
     });
     return reply.code(201).send({ ...invitation, invitationCode });
   });
+
+  app.get("/api/mobile/config", () => ({
+    push: {
+      enabled: pushService.enabled,
+      ...(pushService.publicKey ? { publicKey: pushService.publicKey } : {}),
+    },
+  }));
+
+  app.get("/api/mobile-inbox", async (request) => {
+    const context = getAuthContext(request);
+    const items = await mobileRepository.listInboxItems(context.workspaceId);
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        contentText: item.contentText,
+        sourceApp: item.sourceApp,
+        kind: item.kind,
+        createdAt: item.createdAt,
+      })),
+    };
+  });
+
+  app.post<{ Body: unknown }>("/api/mobile-inbox", async (request, reply) => {
+    const context = getAuthContext(request);
+    const input = createMobileInboxItemSchema.safeParse(request.body);
+    if (!input.success) {
+      return reply.code(400).send({
+        code: "INVALID_MOBILE_INBOX_ITEM",
+        message: "分享内容、来源、类型或幂等键不合法",
+        correlationId: request.id,
+      });
+    }
+    const created = await mobileRepository.createInboxItem({
+      workspaceId: context.workspaceId,
+      idempotencyKey: input.data.idempotencyKey,
+      contentText: input.data.contentText,
+      kind: input.data.kind,
+      ...(input.data.sourceApp ? { sourceApp: input.data.sourceApp } : {}),
+    });
+    return reply.code(created.duplicate ? 200 : 201).send({
+      id: created.item.id,
+      contentText: created.item.contentText,
+      sourceApp: created.item.sourceApp,
+      kind: created.item.kind,
+      createdAt: created.item.createdAt,
+      duplicate: created.duplicate,
+    });
+  });
+
+  app.post<{ Body: unknown }>("/api/mobile/push/subscriptions", async (request, reply) => {
+    const context = getAuthContext(request);
+    if (!pushService.enabled) {
+      return reply.code(503).send({
+        code: "PUSH_NOT_CONFIGURED",
+        message: "服务器尚未配置 Web Push",
+        correlationId: request.id,
+      });
+    }
+    const input = pushSubscriptionSchema.safeParse(request.body);
+    if (!input.success) {
+      return reply.code(400).send({
+        code: "INVALID_PUSH_SUBSCRIPTION",
+        message: "浏览器推送订阅不合法",
+        correlationId: request.id,
+      });
+    }
+    await mobileRepository.upsertPushSubscription({
+      workspaceId: context.workspaceId,
+      userId: context.userId,
+      endpoint: input.data.endpoint,
+      p256dh: input.data.keys.p256dh,
+      auth: input.data.keys.auth,
+      ...(input.data.expirationTime ? { expiresAt: new Date(input.data.expirationTime) } : {}),
+    });
+    return reply.code(204).send();
+  });
+
+  app.post<{ Body: unknown }>("/api/mobile/push/unsubscribe", async (request, reply) => {
+    const context = getAuthContext(request);
+    const input = pushUnsubscribeSchema.safeParse(request.body);
+    if (!input.success) {
+      return reply.code(400).send({
+        code: "INVALID_PUSH_SUBSCRIPTION",
+        message: "浏览器推送订阅不合法",
+        correlationId: request.id,
+      });
+    }
+    await mobileRepository.deletePushSubscription(context.workspaceId, input.data.endpoint);
+    return reply.code(204).send();
+  });
+
+  app.post<{ Body: unknown }>(
+    "/api/mobile/push/send",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const context = getAuthContext(request);
+      if (!pushService.enabled) {
+        return reply.code(503).send({
+          code: "PUSH_NOT_CONFIGURED",
+          message: "服务器尚未配置 Web Push",
+          correlationId: request.id,
+        });
+      }
+      const input = pushNotificationSchema.safeParse(request.body);
+      if (!input.success) {
+        return reply.code(400).send({
+          code: "INVALID_PUSH_NOTIFICATION",
+          message: "通知标题、正文或打开路径不合法",
+          correlationId: request.id,
+        });
+      }
+
+      let sent = 0;
+      let expired = 0;
+      let failed = 0;
+      const subscriptions = await mobileRepository.listPushSubscriptions(context.workspaceId);
+      for (const subscription of subscriptions) {
+        try {
+          const result = await pushService.send(
+            {
+              endpoint: subscription.endpoint,
+              expirationTime: subscription.expiresAt?.getTime() ?? null,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+            },
+            input.data,
+          );
+          if (result.kind === "sent") sent += 1;
+          if (result.kind === "expired") {
+            expired += 1;
+            await mobileRepository.deletePushSubscription(
+              context.workspaceId,
+              subscription.endpoint,
+            );
+          }
+        } catch (error) {
+          failed += 1;
+          app.log.warn(
+            { errorName: error instanceof Error ? error.name : "UnknownError" },
+            "Web Push delivery failed",
+          );
+        }
+      }
+      return { sent, expired, failed, total: subscriptions.length };
+    },
+  );
 
   app.get("/api/capabilities", async () => {
     const adapters = await Promise.all(

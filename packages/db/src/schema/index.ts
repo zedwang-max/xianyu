@@ -54,6 +54,7 @@ export const importBatchStatusEnum = pgEnum("import_batch_status", [
   "FAILED",
 ]);
 export const contentRuleSeverityEnum = pgEnum("content_rule_severity", ["WARN", "BLOCK"]);
+export const mobileInboxKindEnum = pgEnum("mobile_inbox_kind", ["buyer_message", "sourcing_lead"]);
 
 export const users = pgTable(
   "users",
@@ -394,5 +395,58 @@ export const contentScans = pgTable(
   (table) => [
     index("content_scan_workspace_created_idx").on(table.workspaceId, table.createdAt),
     index("content_scan_workspace_hash_idx").on(table.workspaceId, table.contentHash),
+  ],
+);
+
+export const mobileInboxItems = pgTable(
+  "mobile_inbox_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    idempotencyKey: uuid("idempotency_key").notNull(),
+    contentText: text("content_text").notNull(),
+    sourceApp: text("source_app"),
+    kind: mobileInboxKindEnum("kind").notNull(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("mobile_inbox_workspace_idempotency_unique").on(
+      table.workspaceId,
+      table.idempotencyKey,
+    ),
+    index("mobile_inbox_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  ],
+);
+
+export const webPushSubscriptions = pgTable(
+  "web_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.workspaceId, table.userId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.userId],
+      name: "web_push_subscription_membership_fk",
+    }).onDelete("cascade"),
+    uniqueIndex("web_push_subscription_workspace_endpoint_unique").on(
+      table.workspaceId,
+      table.endpoint,
+    ),
+    index("web_push_subscription_workspace_idx").on(table.workspaceId, table.createdAt),
   ],
 );
