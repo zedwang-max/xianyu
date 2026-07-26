@@ -1,9 +1,12 @@
 # CODEX-09 Result
 
-Status: locally verified; remote CI, merge, archive, and Android operator acceptance are pending.
+Status: locally verified with one focused CI fix; replacement CI, merge, archive, and Android operator acceptance are pending.
 
 Implementation commit:
 `8e52ee58f20e391853eff7b2cc2733b95112ff51`.
+
+Narrow-viewport CI fix:
+`082fec4d105fa0b4ff5284f11996e16cf29d7201`.
 
 CODEX-09 turns the existing Web application into a same-origin mobile PWA for the operator's private Tailscale network. It adds install metadata, maskable icons, an offline shell and explicit connectivity state without caching authenticated API or health responses.
 
@@ -22,6 +25,9 @@ Local validation passed:
 - migration `0007` on the development database and all 8 migrations on a disposable empty database with both mobile tables present.
 
 The first shared-Redis test run failed cleanup because the existing main Worker held a test job. Isolated Redis runs passed. The first browser attempt was blocked by a stale build heartbeat, and two later runs exposed that Service Worker-owned fetches bypassed existing Playwright routes. Protected requests now bypass the Service Worker entirely, and the final full browser run passed. Two empty-database helper commands also failed before valid verification because of PowerShell quoting; the final migration and cleanup passed.
+
+Draft PR [#10](https://github.com/zedwang-max/xianyu/pull/10) started Actions run
+`30210607182`. Migration, both static matrix jobs, and the required integration job passed. The Playwright job ran all 8 tests and failed one 360px assertion because Linux Chromium reported a 373px document width. The failure was limited to mobile min-content sizing, not share persistence or HTML escaping. Commit `082fec4d105fa0b4ff5284f11996e16cf29d7201` makes small-screen descendants shrinkable, permits safe text wrapping, and wraps inbox metadata. The focused mobile PWA suite then passed 3/3 locally. Replacement CI remains pending.
 
 ## Android operator acceptance still required
 
@@ -43,7 +49,10 @@ The complete reproduction and phone checklist is in `docs/runbooks/mobile-access
 - Base: `f9613e037782e27501a0d0dc99453170394ebde2`
 - Contract: `e73c0e7d7ca946a4680e1f5dffe556c6cbc9a038`
 - Implementation: `8e52ee58f20e391853eff7b2cc2733b95112ff51`
+- CI fix: `082fec4d105fa0b4ff5284f11996e16cf29d7201`
+- Pull request: [#10](https://github.com/zedwang-max/xianyu/pull/10)
+- First Actions run: `30210607182` (Playwright failed 1/8; all prerequisite jobs passed)
 - Branch: `agent/CODEX-09-mobile-pwa`
 - Worktree: `D:\productivity\xianyu-worktrees\CODEX-09-mobile-pwa`
 
-Set `DATABASE_URL` and an isolated `REDIS_URL`, run `corepack pnpm db:migrate`, and repeat the commands from `task.yaml`. Push and inspect every CI job before merging.
+Set `DATABASE_URL` and an isolated `REDIS_URL`, run `corepack pnpm db:migrate`, and repeat the commands from `task.yaml`. Inspect every replacement CI job before merging.
