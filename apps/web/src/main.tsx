@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { apiBaseUrl, buildCommit } from "./env";
 import "./styles.css";
@@ -54,17 +54,37 @@ interface ContentRiskScan {
   }>;
 }
 
-const workspaceId = window.localStorage.getItem("xianyu.workspaceId") ?? "local-workspace";
-const authHeaders = (extra: Record<string, string> = {}) => {
-  const sessionToken = window.localStorage.getItem("xianyu.sessionToken");
-  return {
-    ...extra,
-    "x-workspace-id": workspaceId,
-    ...(sessionToken ? { authorization: `Bearer ${sessionToken}` } : {}),
-  };
+interface AuthSession {
+  user: { id: string };
+  workspace: { id: string; role: string };
+  workspaces: Array<{ id: string; name: string; role: string }>;
+}
+
+interface LoginResponse {
+  user: { id: string };
+  workspaces: Array<{ id: string; name: string; role: string }>;
+  expiresAt: string;
+}
+
+const authHeaders = (workspaceId: string, extra: Record<string, string> = {}) => ({
+  ...extra,
+  "x-workspace-id": workspaceId,
+});
+
+const apiFetch = (input: RequestInfo | URL, init: RequestInit = {}) => {
+  return fetch(input, { ...init, credentials: "include" });
 };
 
 function App() {
+  const [workspaceId, setWorkspaceId] = useState(
+    () => window.localStorage.getItem("xianyu.workspaceId") ?? "",
+  );
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loginName, setLoginName] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -82,9 +102,33 @@ function App() {
   const [riskBusy, setRiskBusy] = useState(false);
 
   useEffect(() => {
+    const restoreSession = async () => {
+      if (!workspaceId) {
+        setAuthLoading(false);
+        return;
+      }
+      try {
+        const response = await apiFetch(`${apiBaseUrl}/api/auth/session`, {
+          headers: authHeaders(workspaceId),
+        });
+        if (!response.ok) {
+          setAuthSession(null);
+          return;
+        }
+        setAuthSession((await response.json()) as AuthSession);
+      } catch {
+        setAuthSession(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+    void restoreSession();
+  }, [workspaceId]);
+
+  useEffect(() => {
     const load = async () => {
       try {
-        const response = await fetch(`${apiBaseUrl}/health/ready`);
+        const response = await apiFetch(`${apiBaseUrl}/health/ready`);
         const body = (await response.json()) as Health;
         setHealth(body);
         setError(null);
@@ -98,10 +142,11 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!authSession || !workspaceId) return;
     const loadRules = async () => {
       try {
-        const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
-          headers: authHeaders(),
+        const response = await apiFetch(`${apiBaseUrl}/api/content-rules`, {
+          headers: authHeaders(workspaceId),
         });
         const body = (await response.json()) as { rules?: ContentRule[]; message?: string };
         if (!response.ok) throw new Error(body.message ?? "无法读取内容规则");
@@ -111,7 +156,7 @@ function App() {
       }
     };
     void loadRules();
-  }, []);
+  }, [authSession, workspaceId]);
 
   useEffect(() => {
     if (!catalogImport || ["COMPLETED", "FAILED", "CANCELLED"].includes(catalogImport.status)) {
@@ -119,8 +164,8 @@ function App() {
     }
     const load = async () => {
       try {
-        const response = await fetch(`${apiBaseUrl}/api/imports/catalog/${catalogImport.id}`, {
-          headers: authHeaders(),
+        const response = await apiFetch(`${apiBaseUrl}/api/imports/catalog/${catalogImport.id}`, {
+          headers: authHeaders(workspaceId),
         });
         const body = (await response.json()) as CatalogImport | { message?: string };
         if (!response.ok) throw new Error("message" in body ? body.message : "无法读取导入进度");
@@ -131,16 +176,16 @@ function App() {
     };
     const timer = window.setInterval(() => void load(), 1000);
     return () => window.clearInterval(timer);
-  }, [catalogImport]);
+  }, [catalogImport, workspaceId]);
 
   const upload = async () => {
     if (!file) return;
     setUploading(true);
     setImportError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/api/imports/catalog`, {
+      const response = await apiFetch(`${apiBaseUrl}/api/imports/catalog`, {
         method: "POST",
-        headers: authHeaders({
+        headers: authHeaders(workspaceId, {
           "content-type": "text/csv",
           "x-file-name": encodeURIComponent(file.name),
         }),
@@ -158,10 +203,13 @@ function App() {
 
   const cancel = async () => {
     if (!catalogImport) return;
-    const response = await fetch(`${apiBaseUrl}/api/imports/catalog/${catalogImport.id}/cancel`, {
-      method: "POST",
-      headers: authHeaders(),
-    });
+    const response = await apiFetch(
+      `${apiBaseUrl}/api/imports/catalog/${catalogImport.id}/cancel`,
+      {
+        method: "POST",
+        headers: authHeaders(workspaceId),
+      },
+    );
     if (!response.ok) {
       setImportError("取消请求失败");
       return;
@@ -171,9 +219,9 @@ function App() {
 
   const downloadErrors = async () => {
     if (!catalogImport) return;
-    const response = await fetch(
+    const response = await apiFetch(
       `${apiBaseUrl}/api/imports/catalog/${catalogImport.id}/errors.csv`,
-      { headers: authHeaders() },
+      { headers: authHeaders(workspaceId) },
     );
     if (!response.ok) {
       setImportError("错误报告下载失败");
@@ -191,9 +239,9 @@ function App() {
     setRiskBusy(true);
     setRiskError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/api/content-rules`, {
+      const response = await apiFetch(`${apiBaseUrl}/api/content-rules`, {
         method: "POST",
-        headers: authHeaders({
+        headers: authHeaders(workspaceId, {
           "content-type": "application/json",
         }),
         body: JSON.stringify({
@@ -216,9 +264,9 @@ function App() {
   };
 
   const disableContentRule = async (ruleId: string) => {
-    const response = await fetch(`${apiBaseUrl}/api/content-rules/${ruleId}/disable`, {
+    const response = await apiFetch(`${apiBaseUrl}/api/content-rules/${ruleId}/disable`, {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders(workspaceId),
     });
     if (!response.ok) {
       setRiskError("停用规则失败");
@@ -233,9 +281,9 @@ function App() {
     setRiskBusy(true);
     setRiskError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/api/content-risk/scan`, {
+      const response = await apiFetch(`${apiBaseUrl}/api/content-risk/scan`, {
         method: "POST",
-        headers: authHeaders({
+        headers: authHeaders(workspaceId, {
           "content-type": "application/json",
         }),
         body: JSON.stringify({ text: scanText }),
@@ -250,9 +298,99 @@ function App() {
     }
   };
 
+  const login = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoggingIn(true);
+    setLoginError(null);
+    try {
+      const response = await apiFetch(`${apiBaseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ loginName, password }),
+      });
+      const body = (await response.json()) as LoginResponse | { message?: string };
+      if (!response.ok) {
+        throw new Error("message" in body ? body.message : "登录失败");
+      }
+      const loginResponse = body as LoginResponse;
+      const selectedWorkspace = loginResponse.workspaces[0];
+      if (!selectedWorkspace) throw new Error("该账号没有可用 workspace");
+      window.localStorage.setItem("xianyu.workspaceId", selectedWorkspace.id);
+      window.localStorage.removeItem("xianyu.sessionToken");
+      setWorkspaceId(selectedWorkspace.id);
+      setAuthSession({
+        user: loginResponse.user,
+        workspace: { id: selectedWorkspace.id, role: selectedWorkspace.role },
+        workspaces: loginResponse.workspaces,
+      });
+      setPassword("");
+    } catch (cause) {
+      setLoginError(cause instanceof Error ? cause.message : "登录失败");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const logout = async () => {
+    await apiFetch(`${apiBaseUrl}/api/auth/logout`, { method: "POST" });
+    window.localStorage.removeItem("xianyu.workspaceId");
+    window.localStorage.removeItem("xianyu.sessionToken");
+    setWorkspaceId("");
+    setAuthSession(null);
+  };
+
   const progress = catalogImport
     ? Math.round((catalogImport.processedRows / Math.max(catalogImport.totalRows, 1)) * 100)
     : 0;
+
+  if (authLoading) {
+    return <main className="auth-shell">正在恢复登录会话…</main>;
+  }
+
+  if (!authSession) {
+    return (
+      <main className="auth-shell">
+        <section className="login-card" aria-labelledby="login-heading">
+          <p className="eyebrow">SELLER WORKBENCH / INVITATION ONLY</p>
+          <h1 id="login-heading">登录经营工作台</h1>
+          <p>
+            仅限已通过邀请码注册的成员。会话保存在 httpOnly Cookie，不在浏览器脚本中保存 token。
+          </p>
+          <form onSubmit={(event) => void login(event)}>
+            <label>
+              登录名
+              <input
+                name="loginName"
+                autoComplete="username"
+                minLength={3}
+                maxLength={64}
+                required
+                value={loginName}
+                onChange={(event) => setLoginName(event.target.value)}
+              />
+            </label>
+            <label>
+              密码
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                minLength={12}
+                maxLength={128}
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <button className="primary" disabled={loggingIn} type="submit">
+              {loggingIn ? "登录中…" : "登录"}
+            </button>
+          </form>
+          {loginError && <p className="error">{loginError}</p>}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="shell">
@@ -267,6 +405,15 @@ function App() {
           当前版本只搭建安全地基：商品资料、草稿、合规检查、库存和可恢复任务。 不接管账号，不保存
           Cookie，不调用私有接口。
         </p>
+        <div className="auth-bar">
+          <span>
+            Workspace：
+            {authSession.workspaces.find((item) => item.id === workspaceId)?.name ?? workspaceId}
+          </span>
+          <button className="secondary" onClick={() => void logout()}>
+            退出登录
+          </button>
+        </div>
       </header>
 
       <section className="status-panel" aria-labelledby="status-heading">

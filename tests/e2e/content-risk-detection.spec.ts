@@ -1,6 +1,20 @@
 import { expect, test } from "@playwright/test";
 
 test("creates a workspace rule, scans text, and shows a blocking result", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("xianyu.workspaceId", "local-workspace");
+  });
+  await page.route("**/api/auth/session", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user: { id: "mock-user" },
+        workspace: { id: "local-workspace", role: "OWNER" },
+        workspaces: [{ id: "local-workspace", name: "Mock workspace", role: "OWNER" }],
+      }),
+    });
+  });
   const createdRule = {
     id: "33333333-3333-4333-8333-333333333333",
     workspaceId: "local-workspace",

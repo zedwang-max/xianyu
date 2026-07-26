@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createDatabase } from "../../packages/db/src/index.js";
+import { hashOpaqueSecret } from "../../apps/api/src/auth.js";
 
 test("@real persists and processes a CSV before the UI shows completion", async ({ page }) => {
   const databaseUrl = process.env.DATABASE_URL;
@@ -12,7 +13,7 @@ test("@real persists and processes a CSV before the UI shows completion", async 
   const userId = `e2e-user-${randomUUID()}`;
   const workspaceId = `e2e-workspace-${randomUUID()}`;
   const sessionToken = `synthetic-e2e-session-${randomUUID()}`;
-  const tokenHash = createHash("sha256").update(sessionToken, "utf8").digest("hex");
+  const tokenHash = hashOpaqueSecret(sessionToken);
   const productSku = `REAL-P-${unique}`;
   const database = createDatabase(databaseUrl!, 1);
   let created: { id: string; jobRunId: string } | undefined;
@@ -32,13 +33,20 @@ test("@real persists and processes a CSV before the UI shows completion", async 
     insert into auth_sessions (user_id, token_hash, expires_at)
     values (${userId}, ${tokenHash}, now() + interval '1 hour')
   `;
-  await page.addInitScript(
-    ({ token, workspace }) => {
-      window.localStorage.setItem("xianyu.sessionToken", token);
-      window.localStorage.setItem("xianyu.workspaceId", workspace);
+  await page.context().addCookies([
+    {
+      name: "xianyu_session",
+      value: sessionToken,
+      domain: "127.0.0.1",
+      path: "/",
+      httpOnly: true,
+      sameSite: "Lax",
     },
-    { token: sessionToken, workspace: workspaceId },
-  );
+  ]);
+  await page.addInitScript((workspace) => {
+    window.localStorage.setItem("xianyu.workspaceId", workspace);
+    window.localStorage.removeItem("xianyu.sessionToken");
+  }, workspaceId);
   const uploadResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/imports/catalog") && response.request().method() === "POST",

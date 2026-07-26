@@ -1,0 +1,100 @@
+id: CODEX-07
+title: Deliver the invitation-only authentication and session lifecycle
+approved-by: user-directive-CODEX-07-roadmap
+amendment-approved-by: user-directive-CODEX-07-shared-migration
+ci-amendment-approved-by: user-directive-2026-07-26
+goal: >-
+  Complete the minimal invitation-only authentication loop with secure session
+  issuance, revocation, expiry cleanup, server-authorized workspace membership,
+  a usable login UI, and hardened request validation.
+business_context: >-
+  The current application validates synthetic bearer sessions but cannot create
+  or revoke a real user session. A deliverable seller workspace needs a small,
+  auditable login loop before risk review and paid workflow features can be
+  exposed to users.
+dependencies:
+  - CODEX-06 merged by pull request 6
+  - CODEX-06 archived by pull request 7
+  - verified main baseline 2bd0d192c65f03f9287e1aac4119a1be1f2b8567
+scope:
+  allowed_paths:
+    - tasks/active/CODEX-07-minimal-auth/**
+    - apps/api/package.json
+    - apps/api/src/app.ts
+    - apps/api/src/auth.ts
+    - apps/web/src/main.tsx
+    - apps/web/src/styles.css
+    - packages/config/src/index.ts
+    - packages/contracts/src/index.ts
+    - packages/db/src/auth-repository.ts
+    - packages/db/src/schema/index.ts
+    - packages/db/migrations/0004_minimal_auth.sql
+    - packages/db/migrations/meta/_journal.json
+    - .github/workflows/ci.yml
+    - tests/integration/auth-session-lifecycle.test.ts
+    - tests/integration/auth-tenant-job-concurrency.test.ts
+    - tests/e2e/auth-flow.spec.ts
+    - tests/e2e/catalog-csv-import.spec.ts
+    - tests/e2e/content-risk-detection.spec.ts
+    - tests/e2e/health.spec.ts
+    - tests/e2e/real-catalog-flow.spec.ts
+    - package.json
+    - pnpm-lock.yaml
+  forbidden_paths:
+    - packages/platform/**
+    - packages/application/src/orchestration/platform-action-orchestrator.ts
+    - apps/worker/**
+    - packages/domain/src/actions/**
+    - infra/docker-compose.yml
+non_goals:
+  - A complete external identity provider, OAuth, SSO, MFA, or password reset
+  - Risk dictionary functionality from CODEX-08
+  - CSV parser compatibility work from CODEX-09
+  - Platform automation, private APIs, cookies from external platforms, or RPA
+constraints:
+  - This task exclusively owns shared schema and migration changes while active
+  - Registration requires a valid unexpired single-use invitation
+  - Session secrets are returned only in httpOnly same-site cookies
+  - Raw passwords, invitation codes, and session tokens are never persisted or logged
+  - Authentication runs in onRequest before body parsing for protected routes
+  - Workspace access is derived from the authenticated session and membership
+  - Route identifiers use Zod UUID validation
+  - Correlation IDs match ^[\w-]{1,64}$
+  - Login and registration endpoints are rate limited
+acceptance_criteria:
+  - A valid invite can register one user and cannot be replayed
+  - Login issues an expiring httpOnly cookie and logout revokes it
+  - Expired and revoked sessions are rejected and can be cleaned up
+  - The Web app has logged-out, login, and authenticated states without localStorage tokens
+  - Authentication executes before protected body parsing
+  - Every :id route rejects malformed UUIDs consistently
+  - GET /api/jobs/:id returns only approved fields
+  - Invalid correlation IDs are rejected
+  - Real PostgreSQL integration and Playwright login-to-workspace flow pass
+required_commands:
+  - corepack pnpm format:check
+  - corepack pnpm lint
+  - corepack pnpm build
+  - corepack pnpm typecheck
+  - corepack pnpm test
+  - corepack pnpm test:integration:required
+  - corepack pnpm test:e2e
+  - corepack pnpm test:contract
+  - corepack pnpm architecture:check
+  - corepack pnpm compliance:check
+  - corepack pnpm secrets:scan
+  - corepack pnpm governance:check
+  - git diff --check
+security_considerations:
+  - Passwords use a salted memory-hard derivation and constant-time verification
+  - Invitation and session values are stored only as SHA-256 hashes
+  - Cookie attributes prevent script access and cross-site submission
+  - Rate-limit responses do not reveal whether an account exists
+  - Authentication errors never echo secrets
+compliance_considerations:
+  - Platform capabilities remain DENIED
+  - Authentication grants workspace access only; it never grants a platform scope
+rollback_plan: >-
+  Revert CODEX-07 commits and the additive 0004 migration. Existing synthetic
+  users and sessions remain compatible because new credential columns are
+  nullable; no destructive data conversion is performed.

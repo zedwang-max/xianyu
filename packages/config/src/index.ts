@@ -14,6 +14,9 @@ const environmentSchema = z.object({
   DATABASE_URL: z.string().min(1).default("postgres://xianyu:xianyu@127.0.0.1:5432/xianyu"),
   REDIS_URL: z.url().default("redis://127.0.0.1:6379"),
   BUILD_COMMIT: z.string().trim().min(1).max(100).default("development"),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  BOOTSTRAP_INVITE_CODE: z.string().min(16).max(200).optional(),
+  BOOTSTRAP_WORKSPACE_NAME: z.string().trim().min(1).max(100).default("我的经营工作台"),
   PLATFORM_WRITES_ENABLED: booleanString,
   AI_PROVIDER: z.enum(["template"]).default("template"),
 });
