@@ -2,6 +2,7 @@ id: CODEX-07
 title: Deliver the invitation-only authentication and session lifecycle
 approved-by: user-directive-CODEX-07-roadmap
 amendment-approved-by: user-directive-CODEX-07-shared-migration
+ci-amendment-approved-by: user-directive-2026-07-26
 goal: >-
   Complete the minimal invitation-only authentication loop with secure session
   issuance, revocation, expiry cleanup, server-authorized workspace membership,
@@ -29,6 +30,7 @@ scope:
     - packages/db/src/schema/index.ts
     - packages/db/migrations/0004_minimal_auth.sql
     - packages/db/migrations/meta/_journal.json
+    - .github/workflows/ci.yml
     - tests/integration/auth-session-lifecycle.test.ts
     - tests/integration/auth-tenant-job-concurrency.test.ts
     - tests/e2e/auth-flow.spec.ts
@@ -44,7 +46,6 @@ scope:
     - apps/worker/**
     - packages/domain/src/actions/**
     - infra/docker-compose.yml
-    - .github/workflows/**
 non_goals:
   - A complete external identity provider, OAuth, SSO, MFA, or password reset
   - Risk dictionary functionality from CODEX-08
