@@ -1,13 +1,20 @@
 {
   "taskId": "CODEX-08",
   "status": "in_progress",
-  "phase": "contract_approved",
-  "updatedAt": "2026-07-26T13:03:00.000Z",
+  "phase": "locally_verified",
+  "updatedAt": "2026-07-26T13:22:00.000Z",
   "completed": [
     "Merged and archived CODEX-07 with all five main CI jobs green",
     "Created branch agent/CODEX-08-risk-dictionary and its independent worktree from 46098d094bdc615d9465f8fe61db3df5302e74c8",
-    "Committed the approved CODEX-08 task contract independently as d4e7f35f633f8f8edd1fe679b7aa442295fecde8"
+    "Committed the approved CODEX-08 task contract independently as d4e7f35f633f8f8edd1fe679b7aa442295fecde8",
+    "Committed the local risk-review implementation as 028c963248a54f735cb9583c311cd9b5f820b81a",
+    "Preserved official source links under the document hash gate as 48f15b0504ba653d74c160221fdd21e7c81f18db",
+    "Added 19 source-labelled built-in rules across restricted categories, advertising language, privacy, and exaggerated claims",
+    "Added simplified/traditional normalization, homophone findings, English whole-word boundaries, and transactional active-rule limits",
+    "Migrated the existing database and a fresh empty PostgreSQL database through 0005",
+    "Verified a fresh bootstrap workspace receives 19 enabled built-in rules in the registration transaction",
+    "Passed 64 tests, 25 required integration tests with zero skips, 24 contract tests, and 5 Playwright tests"
   ],
-  "next": "Add scanner fixtures for English boundaries, simplified/traditional equivalence, and homophone matching before implementation.",
+  "next": "Push the branch, open a pull request, and require all GitHub Actions jobs before merge.",
   "blockers": []
 }
