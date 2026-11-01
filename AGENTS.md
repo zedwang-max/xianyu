@@ -46,6 +46,20 @@ pnpm test
 
 遇到以下情况必须停止等待人工决策：新增平台 scope、猜测端点、处理 Cookie/验证码、改变审批策略、破坏性迁移、真实密钥/用户数据入库、任务范围冲突、平台规则边界变化。
 
+## Cloud Agent
+
+Cloud Agent 不使用 Docker Desktop。Node.js 24 与 pnpm 11.17 位于 `/usr/local/bin`，登录 shell 会把该目录放在 PATH 最前。PostgreSQL 17 和 Redis 使用 `.env.example` 的默认地址；角色 `xianyu` 是超级用户，集成测试才能创建临时数据库。
+
+环境启动脚本会执行迁移，并在 tmux 会话 `xianyu-dev` 里启动 API、worker，以及绑定 `127.0.0.1:5173` 的 Vite。在 Linux 上直接执行 `pnpm dev` 时，Vite 默认只监听 IPv6 localhost，需要：
+
+```bash
+pnpm --filter @xianyu/web dev -- --host 127.0.0.1 --port 5173
+```
+
+`pnpm typecheck` 依赖各包已生成的 `dist` 声明文件，先执行 `pnpm build`。运行 `pnpm test` 前先停止 `xianyu-dev`，否则正在运行的 worker 会锁住集成测试创建的队列任务。
+
+本地第一个账号使用环境变量 `BOOTSTRAP_INVITE_CODE=local-cloud-agent-invite`。
+
 ## 长任务
 
 每个长任务使用 `tasks/active/<task-id>/` 的任务契约、状态和 checkpoint；一任务一分支一 worktree。详见 `docs/agents/`。
